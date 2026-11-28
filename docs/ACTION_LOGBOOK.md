@@ -237,6 +237,14 @@ See [docs/MOODLE_COMPARISON.md](MOODLE_COMPARISON.md) for the complete 12-domain
 
 ## 2. Completed Actions (`COMPLETED`)
 
+### `ACT-009` — Align `IONOS_REMOTE_PATH` to `lsm.ligthpath.fr`, Verify Multi-Version Diátaxis Build & Record Vhost Blocker (Issue `#57`)
+- **Timestamp (UTC)**: `2026-11-28T17:19:00Z`
+- **Status**: `COMPLETED`
+- **GitHub Issue / Branch**: Issue [`#57`](https://github.com/jmrenouard/lightpath-training-portal/issues/57) | Branch `fix/issue-57-ionos-remote-path-lsm-ligthpath` -> `main`
+- **Request**: Publish versioned Diátaxis MkDocs Material docs (`main` + releases) to IONOS using `secrets.IONOS_REMOTE_PATH=lsm.ligthpath.fr` under `/swarm` and `/proof-launch-control`.
+- **Changes**: Set GitHub secret `IONOS_REMOTE_PATH=lsm.ligthpath.fr`, provisioned `/lsm.ligthpath.fr` on IONOS SFTP, added `/launches/` to `.gitignore`, and updated `docs/RCA_REGISTER.md` (`RCA-003`, `APP-002`) with verified SFTP and `access.log.48.6` vhost diagnostics.
+- **Result**: `site_dist/` built (`160` files, `v2.0.0` -> `latest`, `main` -> `dev`), `pytest` `25/25`, `mkdocs build --strict` exit `0`, `run_tests.php` `745/745`, `docs-publish.yml` run `46169387194` SFTP upload succeeded to `/lsm.ligthpath.fr`, and Countdown `proof_probe.py` recorded `HOLD_RED` (`3/6`, `WHITE_LOCKED` on steps `1`–`3`, `RED_HONEST_FAIL` on step `4` awaiting IONOS Control Panel vhost binding).
+
 ### `ACT-008` — Add Tutorial, How-To, Mermaid, i18n & CLI Regression Checks (Issue `#55` / PR `#56`)
 - **Timestamp (UTC)**: `2026-11-24T01:55:00Z`
 - **Status**: `COMPLETED`

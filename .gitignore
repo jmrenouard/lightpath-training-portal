@@ -23,6 +23,7 @@ Thumbs.db
 /storage/cache/
 /site/
 /site_dist/
+/launches/
 /.worktrees/
 __pycache__/
 *.pyc
