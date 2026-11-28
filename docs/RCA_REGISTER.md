@@ -44,12 +44,12 @@
 
 ---
 
-### RCA-003 — Live `https://lsm.lightpath.fr/` HTTP 404 After PR `#52` (`Issue #53`)
+### RCA-003 — Live `https://lsm.lightpath.fr/` HTTP 404 After PR `#52` (`Issue #53`, `#57`)
 
-- **Date / Linked Action**: `2026-11-24` (`ACT-007` / Issue `#53`)
-- **Observed Symptom**: Live `curl -sI https://lsm.lightpath.fr/` returns `HTTP 404` (`Server: Apache`, `Content-Language: fr`) with zero `.htaccess` security headers, and `Publish Documentation` run `45266337246` failed `curl -fsSL https://lsm.lightpath.fr/versions.json` (`404`).
-- **Root Cause**: DNS resolves `lsm.lightpath.fr` (`217.160.0.252`, `2001:8d8:100f:f000::243`; `lms.lightpath.fr` is `NXDOMAIN`) and `scripts/build_versioned_docs.py` builds a valid bundle, yet `secrets.IONOS_REMOTE_PATH` does not map to the IONOS Apache `DocumentRoot` serving `lsm.lightpath.fr`.
-- **Applied Change / Fix**: Documented server/secret root cause (keeping `.github/workflows/*.yml` untouched per OAuth `workflow` scope limit); operator must bind `lsm.lightpath.fr` vhost `DocumentRoot` to `IONOS_REMOTE_PATH`.
+- **Date / Linked Action**: `2026-11-24` (`ACT-007` / Issue `#53`), updated `2026-11-28` (`ACT-009` / Issue `#57`)
+- **Observed Symptom**: Live `curl -sI https://lsm.lightpath.fr/` returns `HTTP 404` (`Server: Apache`, `Content-Length: 837`, `Content-Language: fr`) with zero `.htaccess` security headers, and `Publish Documentation` runs `45266337246` and `46169387194` failed `curl -fsSL https://lsm.lightpath.fr/versions.json` (`404`).
+- **Root Cause**: DNS resolves `lsm.lightpath.fr` (`217.160.0.252`, `2001:8d8:100f:f000::243`; `lms.lightpath.fr` is `NXDOMAIN`) and `scripts/build_versioned_docs.py` builds a valid multi-version bundle (`main` + `v2.0.0`). On `2026-11-28`, `secrets.IONOS_REMOTE_PATH` was updated to `lsm.ligthpath.fr`, directory `/lsm.ligthpath.fr` was provisioned on IONOS SFTP, and `docs-publish.yml` run `46169387194` uploaded `.htaccess`, `index.html`, `versions.json`, `main/`, `v2.0.0/`, `latest/`, and `dev/` to `/lsm.ligthpath.fr` (while `/lsm.lightpath.fr` also holds the `2026-11-24` bundle). Apache `logs/access.log.48.6` still returns `404` (`837` bytes), proving the IONOS Control Panel vhost `DocumentRoot` for `lsm.lightpath.fr` is not bound to `/lsm.ligthpath.fr` (or `/lsm.lightpath.fr`).
+- **Applied Change / Fix**: Updated `secrets.IONOS_REMOTE_PATH` to `lsm.ligthpath.fr`, provisioned `/lsm.ligthpath.fr` on IONOS SFTP, verified `docs-publish.yml` run `46169387194` SFTP upload, and recorded `RED_HONEST_FAIL` on step 4 of the Countdown manifest (`HOLD_RED 3/6`); operator must bind the IONOS Control Panel (`my.ionos.fr`) vhost target directory for `lsm.lightpath.fr` to `/lsm.ligthpath.fr` and re-run `docs-publish.yml`.
 
 ---
 
@@ -91,7 +91,7 @@
 
 - **Target Scope**: [`.github/workflows/docs-publish.yml`](../.github/workflows/docs-publish.yml) (`deploy-ionos` job).
 - **Nature of the Approximation**:
-  - After `wlixcc/SFTP-Deploy-Action` uploads the multi-version `site_dist/` bundle and `.htaccess` to IONOS (`IONOS_REMOTE_PATH = lsm.lightpath.fr`), the post-deploy verification step tests `getent hosts lsm.lightpath.fr` before running `curl` checks against `https://lsm.lightpath.fr`. If DNS does not yet resolve, the step logs a `::warning::` annotation instructing operators to configure the `lsm.lightpath.fr` DNS record and IONOS vhost instead of failing the SFTP upload job.
+  - After `wlixcc/SFTP-Deploy-Action` uploads the multi-version `site_dist/` bundle and `.htaccess` to IONOS (`IONOS_REMOTE_PATH = lsm.ligthpath.fr`), the post-deploy verification step tests `getent hosts lsm.lightpath.fr` before running `curl` checks against `https://lsm.lightpath.fr`. If DNS does not yet resolve, the step logs a `::warning::` annotation instructing operators to configure the `lsm.lightpath.fr` DNS record and IONOS vhost instead of failing the SFTP upload job.
 - **Justification & Impact**:
   - Enables reliable automated SFTP deployment to IONOS as soon as updates merge to `main` or cut a release tag, while keeping strict HTTPS smoke checks active whenever DNS resolves `lsm.lightpath.fr`.
 - **Removal Condition**:
