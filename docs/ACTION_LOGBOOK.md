@@ -231,11 +231,19 @@ See [docs/MOODLE_COMPARISON.md](MOODLE_COMPARISON.md) for the complete 12-domain
 
 | Action ID | Date / Time (UTC) | Issue / Branch | Status | Request, Ongoing Changes & Expected Results |
 | :--- | :--- | :--- | :---: | :--- |
-| _None._ | — | — | — | All tracked actions (`ACT-001`..`ACT-008`) have transitioned to `COMPLETED`. |
+| _None._ | — | — | — | All tracked actions (`ACT-001`..`ACT-010`) have transitioned to `COMPLETED`. |
 
 ---
 
 ## 2. Completed Actions (`COMPLETED`)
+
+### `ACT-010` — Enforce 80-Char Spaced Style, STE 80% Clarity, Browser Screenshots & Mermaid PNGs (Issue `#59`)
+- **Timestamp (UTC)**: `2026-11-29T17:42:00Z`
+- **Status**: `COMPLETED`
+- **GitHub Issue / Branch**: Issue [`#59`](https://github.com/jmrenouard/lightpath-training-portal/issues/59) | Branch `feat/issue-59-diataxis-80char-visuals` -> `main`
+- **Request**: Upgrade `diataxis-docs` skill and overhaul all MkDocs pages with `<= 80`-character lines, bullet/table layout, 80% STE/STF clarity, `/browser` UI screenshots, offline-rendered Mermaid PNGs, and live `lsm.lightpath.fr` publishing.
+- **Changes**: Upgraded `diataxis-docs` skill (`75/75` tests), added `scripts/render_mermaid_png.py`, tightened `.markdownlint.json` (`MD013: 80`), captured 5 `/browser` screenshots (`docs/assets/screenshots/*.png`), rendered and embedded 22 offline Mermaid PNGs (`docs/assets/diagrams/*.png`), refactored all 31 published docs, extended `tests/test_diataxis_documentation.py`, restored `IONOS_REMOTE_PATH=lsm.lightpath.fr`, and resolved `RCA-003`.
+- **Result**: `run_tests.php` `745/745`, `pytest` `26/26`, `render_mermaid_png.py --check` `0` issues across 31 files, `ste_check.py` `0` errors across all 6 how-to files, `build_versioned_docs.py` & `mkdocs build --strict` exit `0`.
 
 ### `ACT-009` — Align `IONOS_REMOTE_PATH` to `lsm.ligthpath.fr`, Verify Multi-Version Diátaxis Build & Record Vhost Blocker (Issue `#57`)
 - **Timestamp (UTC)**: `2026-11-28T17:19:00Z`

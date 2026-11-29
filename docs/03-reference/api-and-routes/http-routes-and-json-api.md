@@ -1,10 +1,31 @@
 # HTTP Routes and JSON API Specification
 
-Complete HTTP dispatch contract for `public/index.php` and domain controllers (`src/Http/AuthController.php`, `src/Http/LearnerController.php`, `src/Http/LabApiController.php`, `src/Http/AdminController.php`).
+Complete HTTP dispatch contract for `public/index.php` and domain controllers
+(`src/Http/AuthController.php`, `src/Http/LearnerController.php`,
+`src/Http/LabApiController.php`, and `src/Http/AdminController.php`).
+
+## Request Dispatch Flow
+
+```mermaid
+flowchart TD
+    Req["HTTP Request -> public/index.php"] --> Boot["bootstrap.php + Security::sendSecurityHeaders()"]
+    Boot --> Auth{"Public route? (login, register, verify)"}
+    Auth -->|Yes| PubDispatch["AuthController or verify.php"]
+    Auth -->|No| Session["Auth::currentUser() + canAccessCourse()"]
+    Session -->|Denied| Err403["Redirect login or HTTP 403"]
+    Session -->|Valid| Method{"POST or api_* route?"}
+    Method -->|Yes| Csrf["verifySameOriginRequest() + verifyCsrfToken()"]
+    Method -->|GET Page| View["Page View or DownloadController"]
+    Csrf --> Gate["FeatureManager + RBAC Gate"]
+    Gate --> Ctrl["Controller Action -> JSON or Redirect"]
+```
+
+![Request Dispatch Flow diagram 1](../../assets/diagrams/03-reference-api-and-routes-http-routes-and-json-api-d1.png)
 
 ## 1. Security Headers and Request Verification
 
-Every HTTP response executes `src/bootstrap.php` and invokes `Security::sendSecurityHeaders()`.
+Every HTTP response executes `src/bootstrap.php` and invokes
+`Security::sendSecurityHeaders()`.
 
 | Header / Mechanism | Exact Value or Rule | Scope |
 | :--- | :--- | :--- |
@@ -22,7 +43,9 @@ Every HTTP response executes `src/bootstrap.php` and invokes `Security::sendSecu
 
 ## 2. Page View Routes (`GET ?page=<name>`)
 
-All authenticated pages enforce `Auth::canAccessCourse()` (`trainer`/`admin` access all courses; students with unset `enrolled_courses` default to `postgresql-18`; explicit `[]` grants zero courses and returns `403`).
+All authenticated pages enforce `Auth::canAccessCourse()`. Trainers and
+administrators access all courses. Students with unset `enrolled_courses`
+default to `postgresql-18`, while an explicit `[]` list returns `403`.
 
 | `page` Parameter | Role Requirement | Feature Gate | Optional Query Parameters | Rendered Template |
 | :--- | :--- | :--- | :--- | :--- |
@@ -55,7 +78,13 @@ All authenticated pages enforce `Auth::canAccessCourse()` (`trainer`/`admin` acc
 
 ## 4. JSON API Endpoints (`?action=api_*`)
 
-All `api_*` responses emit `Content-Type: application/json; charset=UTF-8` and require a valid CSRF token (`payload['csrf_token']` or `X-CSRF-Token`). Only the seven `readOnlyApis` (`api_docker_status`, `api_docker_logs`, `api_docker_stats`, `api_schema_inspect`, `api_lab_pg_diag`, `api_lab_readiness`, `api_search`) permit `GET`; all other `api_*` actions return HTTP `405` with `Allow: POST` on `GET`.
+All `api_*` responses emit `Content-Type: application/json; charset=UTF-8` and
+require a valid CSRF token (`payload['csrf_token']` or `X-CSRF-Token`).
+
+Only the seven `readOnlyApis` permit `GET`: `api_docker_status`,
+`api_docker_logs`, `api_docker_stats`, `api_schema_inspect`, `api_lab_pg_diag`,
+`api_lab_readiness`, and `api_search`. Other `api_*` routes return HTTP `405`
+with `Allow: POST` on `GET`.
 
 ### 4.1 Learner and Pedagogy JSON APIs
 
@@ -73,7 +102,8 @@ All `api_*` responses emit `Content-Type: application/json; charset=UTF-8` and r
 
 ### 4.2 Docker Labs, SQL Console, Diagnostics, and Chaos JSON APIs
 
-Non-staff requests to any Docker/SQL endpoint return HTTP `403` when `docker_labs` is disabled for the target course.
+Non-staff requests to any Docker or SQL endpoint return HTTP `403` when
+`docker_labs` is disabled for the target course.
 
 | `action` | Allowed Methods | Role / Gate | Payload Parameters | Response JSON Fields / Guardrails |
 | :--- | :--- | :--- | :--- | :--- |
@@ -160,7 +190,11 @@ Non-staff requests to any Docker/SQL endpoint return HTTP `403` when `docker_lab
 
 ## Related References and Procedures
 
-- Configuration keys and feature flags: [Environment Variables and Feature Flags](../configuration/environment-and-feature-flags.md)
-- Error lookup and runbook links: [Error and Alert Matrix](../troubleshooting-codes/error-and-alert-matrix.md)
-- CSP and audit chain hardening procedure: [Harden CSP, Credentials, and Audit Chain](../../02-how-to-guides/security/harden-csp-credentials-and-audit-chain.md)
-- SQL sandbox and Qualiopi integrity analysis: [SQL Sandbox and Qualiopi Integrity](../../04-explanation/deep-dives/sql-sandbox-and-qualiopi-integrity.md)
+- Configuration keys and feature flags:
+  [Environment Variables and Feature Flags](../configuration/environment-and-feature-flags.md)
+- Error lookup and runbook links:
+  [Error and Alert Matrix](../troubleshooting-codes/error-and-alert-matrix.md)
+- CSP and audit chain hardening procedure:
+  [Harden CSP, Credentials, and Audit Chain](../../02-how-to-guides/security/harden-csp-credentials-and-audit-chain.md)
+- SQL sandbox and Qualiopi integrity analysis:
+  [SQL Sandbox and Qualiopi Integrity](../../04-explanation/deep-dives/sql-sandbox-and-qualiopi-integrity.md)

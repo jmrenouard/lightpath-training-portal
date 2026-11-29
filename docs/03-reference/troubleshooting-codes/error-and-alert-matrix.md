@@ -1,6 +1,8 @@
 # Error, Alert, and Troubleshooting Matrix
 
-Lookup matrix mapping HTTP errors, authentication lockouts, SQL sandbox rejections, Docker runtime failures, storage/audit integrity alerts, and documentation build failures to their root causes and remediation runbooks.
+Lookup matrix mapping HTTP errors, authentication lockouts, SQL sandbox
+rejections, Docker failures, audit alerts, and docs build failures to root
+causes and remediation runbooks.
 
 ## 1. HTTP Status and Authorization Error Matrix
 

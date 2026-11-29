@@ -1,8 +1,12 @@
 # Tutorials — Hands-On Learning Labs
 
-Welcome to the **LightPath Training Portal** learning-oriented tutorials. Each tutorial guides you through a safe, reproducible exercise inside an isolated local environment.
+Welcome to the **LightPath Training Portal** learning-oriented tutorials. Each
+tutorial guides you through a safe exercise in an isolated local environment.
 
-> **Quadrant Focus:** Tutorials teach core platform workflows step by step. For production procedures, use [How-To Guides](../02-how-to-guides/index.md). For parameter tables and routes, use [Reference](../03-reference/index.md). For design rationale, use [Explanation](../04-explanation/index.md).
+> **Section Focus:** Tutorials teach core platform workflows step by step.
+> For production procedures, use [How-To Guides](../02-how-to-guides/index.md).
+> For parameter tables and routes, use [Reference](../03-reference/index.md).
+> For design rationale, use [Explanation](../04-explanation/index.md).
 
 ## Learning Path
 
@@ -14,7 +18,10 @@ Welcome to the **LightPath Training Portal** learning-oriented tutorials. Each t
 
 ## Next Steps
 
-- Execute production and day-2 procedures: [How-To Guides](../02-how-to-guides/index.md)
-- Look up environment variables, routes, and CLI flags: [Reference](../03-reference/index.md)
-- Study architecture and security boundaries: [Explanation](../04-explanation/index.md)
+- Execute production procedures:
+  [How-To Guides](../02-how-to-guides/index.md)
+- Look up variables, routes, and CLI flags:
+  [Reference](../03-reference/index.md)
+- Study architecture and security boundaries:
+  [Explanation](../04-explanation/index.md)
 - Return to the portal home page: [Documentation Portal](../index.md)

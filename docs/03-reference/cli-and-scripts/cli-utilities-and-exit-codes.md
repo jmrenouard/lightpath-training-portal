@@ -1,10 +1,14 @@
 # CLI Utilities, Build Scripts, and Exit Codes
 
-Reference specification for command-line tools under `bin/`, documentation build scripts under `scripts/`, Composer and npm scripts, and automated verification runners under `tests/`.
+Reference specification for command-line tools under `bin/`, documentation
+build scripts under `scripts/`, Composer and npm scripts, and automated
+verification runners under `tests/`.
 
 ## 1. Docker Lab Fleet CLI (`bin/lab-runner.php`)
 
-Executes `DockerManager` and `LabSqlRunner` operations directly on the host with `$allowSharedFallback = true`. Append `--json` to any subcommand for machine-readable JSON output.
+Executes `DockerManager` and `LabSqlRunner` operations directly on the host
+with `$allowSharedFallback = true`. Append `--json` to any subcommand for
+machine-readable JSON output.
 
 ### Subcommands
 
@@ -43,7 +47,8 @@ Executes `DockerManager` and `LabSqlRunner` operations directly on the host with
 
 ### `bin/sync-course.php`
 
-Synchronizes a course source directory into `storage/courses/<slug>/manifest.json`.
+Synchronizes a course source directory into
+`storage/courses/<slug>/manifest.json`.
 
 | Parameter / Option | Default | Behavior |
 | :--- | :--- | :--- |
@@ -55,7 +60,9 @@ Synchronizes a course source directory into `storage/courses/<slug>/manifest.jso
 
 ### `bin/export_slides_cache.py`
 
-Renders PDF slide decks (`*_slides.pdf` in `<COURSE_ROOT>/03_supports_de_cours`) to `public/assets/slides_cache/<module_id>/slide_NNN.png` at `135` DPI and matches PPTX speaker notes into `manifest.json`.
+Renders PDF slide decks (`*_slides.pdf` in `<COURSE_ROOT>/03_supports_de_cours`)
+to `public/assets/slides_cache/<module_id>/slide_NNN.png` at `135` DPI and
+matches PPTX speaker notes into `manifest.json`.
 
 | Input / Dependency | Source Path | Output Path | Exit Behavior |
 | :--- | :--- | :--- | :--- |
@@ -63,7 +70,8 @@ Renders PDF slide decks (`*_slides.pdf` in `<COURSE_ROOT>/03_supports_de_cours`)
 
 ## 3. Versioned Documentation Builder (`scripts/build_versioned_docs.py`)
 
-Builds multi-version MkDocs Material sites (`main` plus all semver Git tags `vX.Y.Z`) into an Apache-ready IONOS bundle.
+Builds multi-version MkDocs Material sites (`main` plus all semver Git tags
+`vX.Y.Z`) into an Apache-ready IONOS bundle.
 
 ### CLI Flags
 
@@ -110,13 +118,17 @@ Builds multi-version MkDocs Material sites (`main` plus all semver Git tags `vX.
 | `php tests/test_adversarial_b1.php` .. `b5.php` | All adversarial regression assertions passed. | One or more adversarial checks failed. | - |
 | `node tests/e2e/run_playwright_campaign.mjs` | Zero console/CSP/layout failures. | Server startup error or browser check failure. | - |
 | `node tests/e2e/test_adversarial_challenger.mjs` | Zero responsive overflow or journey failures. | Server startup error or layout/journey failure. | - |
-| `pytest tests/test_diataxis_documentation.py tests/test_mkdocs_publishing.py -v` | All Diataxis, STE, hook, and publishing tests passed. | One or more assertions failed. | Test usage or collection error. |
-| `python ~/.gemini/config/skills/diataxis-docs/scripts/diataxis_check.py docs --strict --check-ste --lang en` | Structure, relative links, quadrant rules, and STE passed with `0` errors. | Missing structure, broken link, governance warning (under `--strict`), or STE error. | Invalid CLI usage. |
+| `pytest tests/test_diataxis_documentation.py tests/test_mkdocs_publishing.py -v` | All documentation, STE, hook, and publishing tests passed. | One or more assertions failed. | Test usage or collection error. |
+| `python ~/.gemini/config/skills/diataxis-docs/scripts/diataxis_check.py docs --strict --check-ste --lang en` | Structure, relative links, section rules, and STE passed with `0` errors. | Missing structure, broken link, governance warning (under `--strict`), or STE error. | Invalid CLI usage. |
 | `python ~/.gemini/config/skills/simplified-technical-english/scripts/ste_check.py --mode procedural --lang en <file>` | `0` STE errors in procedural guide. | One or more STE violations (`> 20` words, passive voice, banned modals, contractions, semicolons). | Invalid CLI usage or unreadable input path. |
 
 ## Related References and Procedures
 
-- Environment and feature flag matrix: [Environment Variables and Feature Flags](../configuration/environment-and-feature-flags.md)
-- Portal and Docker deployment guide: [Deploy Portal with Docker and PDO](../../02-how-to-guides/deployment/deploy-portal-docker-and-pdo.md)
-- Cohort and Qualiopi operational tasks: [Manage Cohorts and Qualiopi Exports](../../02-how-to-guides/operations/manage-cohorts-and-qualiopi-exports.md)
-- Versioned MkDocs publishing ADR: [ADR-002: Versioned Diataxis MkDocs Publishing](../../04-explanation/design-decisions/adr-002-versioned-diataxis-mkdocs-publishing.md)
+- Environment and feature flag matrix:
+  [Environment Variables and Feature Flags](../configuration/environment-and-feature-flags.md)
+- Portal and Docker deployment guide:
+  [Deploy Portal with Docker and PDO](../../02-how-to-guides/deployment/deploy-portal-docker-and-pdo.md)
+- Cohort and Qualiopi operational tasks:
+  [Manage Cohorts and Qualiopi Exports](../../02-how-to-guides/operations/manage-cohorts-and-qualiopi-exports.md)
+- Versioned MkDocs publishing ADR:
+  [ADR-002: Versioned MkDocs Publishing](../../04-explanation/design-decisions/adr-002-versioned-diataxis-mkdocs-publishing.md)

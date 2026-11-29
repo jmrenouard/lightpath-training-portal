@@ -1,30 +1,38 @@
 # Tutorial: Author and Sync a Custom Course Pack
 
-> **Learning Goal:** Create a minimal custom course pack with a module, an interactive QCM quiz, and a 7-pillar lab, synchronize its manifest, and mount it in the portal.
+> **Learning Goal:** Create a minimal custom course pack with a module, a QCM
+> quiz, and a 7-pillar lab. Sync its manifest and mount it in the portal.
 >
-> **Environment Warning:** Keep your tutorial course directory inside the repository workspace (`Security::isPathInside()` blocks directories outside the workspace root when registering custom courses in the admin panel). Never overwrite the production `postgresql-18` slug.
+> **Environment Warning:** Keep your tutorial course directory inside the
+> repository workspace (`Security::isPathInside()` blocks external directories).
+> Never overwrite the production `postgresql-18` slug.
 
 ## Prerequisites
 
-Make sure your environment meets these requirements before starting:
+Verify that your environment meets these requirements before starting:
 
-- Running local LightPath Training Portal sandbox (`php -S localhost:8080 -t public` with temporary `LMS_DATA_DIR`)
+- Running local LightPath Training Portal sandbox (`php -S localhost:8080 -t
+  public` with temporary `LMS_DATA_DIR`)
 - Signed-in Administrator session (`jmrenouard@lightpath.fr`)
 - PHP `>= 8.3` CLI installed
 
 ## What You Will Build
 
-By the end of this tutorial, you will have:
+By the end of this tutorial, you will complete these five tasks:
 
-1. Scaffolded a canonical LightPath course-pack tree under `./tmp-course-pack/`.
-2. Authored `module_01_sandbox_basics.md` with GitHub alerts, quoted Mermaid node labels, SQL blocks, and a `<details>` quiz.
-3. Authored `lab_01_sandbox_basics.md` with the 7-pillar structure and automated split heading.
-4. Synchronized `storage/courses/sandbox-pack/manifest.json` with `bin/sync-course.php` and registered the pack in the LMS.
-5. Removed the temporary pack cleanly.
+1. Scaffold a canonical LightPath course-pack tree under `./tmp-course-pack/`.
+2. Author `module_01_sandbox_basics.md` with GitHub alerts, quoted Mermaid
+   node labels, SQL blocks, and a `<details>` quiz.
+3. Author `lab_01_sandbox_basics.md` with the 7-pillar structure and automated
+   split heading.
+4. Synchronize `storage/courses/sandbox-pack/manifest.json` with
+   `bin/sync-course.php` and register the pack in the LMS.
+5. Remove the temporary pack cleanly.
 
 ## Step 1: Scaffold the Canonical Directory Layout
 
-`CourseRepository` discovers course artifacts inside fixed subdirectories. Create a local sandbox course pack inside the workspace:
+`CourseRepository` discovers course artifacts inside fixed subdirectories.
+Create a local sandbox course pack inside the workspace:
 
 ```bash
 mkdir -p tmp-course-pack/01_programme_et_referentiel
@@ -46,9 +54,15 @@ flowchart TD
     Cheat --> CMods["modules/"]
 ```
 
+![Step 1: Scaffold the Canonical Directory Layout diagram 1](../assets/diagrams/01-tutorials-03-author-custom-course-pack-d1.png)
+
 ## Step 2: Author a Module With Mermaid and Quiz Blocks
 
-Create `tmp-course-pack/03_supports_de_cours/module_01_sandbox_basics.md`. Notice that Mermaid labels with parentheses must be quoted (`id["Node (Detail)"]`), and `MarkdownParser::extractQuizQuestions()` parses `<details><summary>...</summary>...</details>` blocks containing `* **A.**`..`* **D.**` choices:
+Create `tmp-course-pack/03_supports_de_cours/module_01_sandbox_basics.md`.
+
+Quote Mermaid labels containing parentheses (`id["Node (Detail)"]`). Format
+quiz questions in `<details><summary>...</summary>...</details>` blocks with
+`* **A.**`..`* **D.**` choices for `MarkdownParser::extractQuizQuestions()`:
 
 ````markdown
 # Module 01: Sandbox Architecture Basics
@@ -87,7 +101,9 @@ SELECT now() AS checked_at;
 </details>
 ````
 
-Expected behavior: `CourseRepository::discoverModules()` registers `module_01_sandbox_basics` with code `01` and exposes the embedded quiz to `api_submit_quiz`.
+Expected behavior: `CourseRepository::discoverModules()` registers
+`module_01_sandbox_basics` with code `01` and exposes the embedded quiz to
+`api_submit_quiz`.
 
 Rendered Mermaid pipeline for a course-pack module:
 
@@ -97,9 +113,13 @@ flowchart LR
     Parser -->|"HTML + Quiz"| UI["Portal Reader"]
 ```
 
+![Step 2: Author a Module With Mermaid and Quiz Blocks diagram 2](../assets/diagrams/01-tutorials-03-author-custom-course-pack-d2.png)
+
 ## Step 3: Author a 7-Pillar Practical Lab
 
-Create `tmp-course-pack/04_ateliers_et_tp/lab_01_sandbox_basics.md`. `MarkdownParser::splitLabEnonceAndCorrige()` splits the lab into prompt and solution tabs at a level-2 heading starting with `## Solution`:
+Create `tmp-course-pack/04_ateliers_et_tp/lab_01_sandbox_basics.md`.
+`MarkdownParser::splitLabEnonceAndCorrige()` splits the lab into prompt and
+solution tabs at a level-2 heading starting with `## Solution`:
 
 ````markdown
 # Lab 01: Sandbox Verification Exercise
@@ -139,11 +159,14 @@ SELECT current_setting('server_version');
 ```
 ````
 
-Expected behavior: When a trainer enables `lock_solutions`, learners see only Sections `1` and `2`, while the `## Solution and Automated Validation` section remains hidden until unlocked.
+Expected behavior: When a trainer enables `lock_solutions`, learners see only
+Sections `1` and `2`, while `## Solution and Automated Validation` stays hidden
+until unlocked.
 
 ## Step 4: Synchronize and Register the Custom Course Pack
 
-Run `bin/sync-course.php` to validate the source directory and emit `storage/courses/sandbox-pack/manifest.json`:
+Run `bin/sync-course.php` to validate the source directory and emit
+`storage/courses/sandbox-pack/manifest.json`:
 
 ```bash
 php bin/sync-course.php sandbox-pack ./tmp-course-pack
@@ -155,30 +178,43 @@ Expected terminal output:
 [OK] Course manifest 'sandbox-pack' synchronized to .../storage/courses/sandbox-pack/manifest.json
 ```
 
-Now sign in as `jmrenouard@lightpath.fr` (`admin`), open `?page=admin&tab=courses`, and submit the **Add Custom Course** (`admin_add_course`) form:
+Sign in as `jmrenouard@lightpath.fr` (`admin`), open `?page=admin&tab=courses`,
+and submit the **Add Custom Course** (`admin_add_course`) form:
 
 - **Slug:** `sandbox-pack`
 - **Title:** `Sandbox Course Pack Demo`
-- **Source Root:** `../tmp-course-pack` (relative to `public/` when running `php -S localhost:8080 -t public`, or the absolute workspace path `$(pwd)/tmp-course-pack`)
+- **Source Root:** `../tmp-course-pack` (relative to `public/` when running
+  `php -S localhost:8080 -t public`, or `$(pwd)/tmp-course-pack`)
 
-Click **Open Course** on the newly created card to verify Module `01` and Lab `01` load on the dashboard.
+Click **Open Course** on the new card to verify Module `01` and Lab `01` load in
+the interactive reader.
+
+![Interactive Module Reader](../assets/screenshots/03-module-reader.png)
 
 > [!NOTE]
-> If you also include `.pptx` or `_slides.pdf` decks inside `03_supports_de_cours/`, run `python bin/export_slides_cache.py` to generate 135 DPI slide PNG caches under `public/assets/slides_cache/`.
+> If you include `.pptx` or `_slides.pdf` decks inside `03_supports_de_cours/`,
+> run `python bin/export_slides_cache.py` to generate 135 DPI slide PNG caches
+> under `public/assets/slides_cache/`.
 
 ## Step 5: Clean Up Tutorial Artifacts
 
-Delete the `sandbox-pack` entry from `?page=admin&tab=courses`, then remove the temporary files from disk:
+Delete `sandbox-pack` from `?page=admin&tab=courses`. Remove the temporary
+files from disk:
 
 ```bash
 rm -rf tmp-course-pack storage/courses/sandbox-pack
 ```
 
-Expected outcome: The portal catalog returns to the bundled `postgresql-18` and `git-basics` courses with zero leftover files.
+Expected outcome: The portal catalog returns to the bundled `postgresql-18` and
+`git-basics` courses with zero leftover files.
 
 ## Next Steps
 
-- Manage global feature flags and per-course overrides: [Configure Feature Flags and Courses](../02-how-to-guides/operations/configure-feature-flags-and-courses.md)
-- Read all how-to operations and runbooks: [How-To Guides](../02-how-to-guides/index.md)
-- Check `bin/sync-course.php` and `export_slides_cache.py` specifications: [CLI Utilities and Exit Codes](../03-reference/cli-and-scripts/cli-utilities-and-exit-codes.md)
-- Review course-pack discovery and portal architecture: [Explanation](../04-explanation/index.md)
+- Manage global feature flags and per-course overrides:
+  [Configure Feature Flags and Courses](../02-how-to-guides/operations/configure-feature-flags-and-courses.md)
+- Read all how-to operations and runbooks:
+  [How-To Guides](../02-how-to-guides/index.md)
+- Check `bin/sync-course.php` and `export_slides_cache.py` specifications:
+  [CLI Utilities and Exit Codes](../03-reference/cli-and-scripts/cli-utilities-and-exit-codes.md)
+- Review course-pack discovery and portal architecture:
+  [Explanation](../04-explanation/index.md)

@@ -715,7 +715,7 @@ def test_docs_as_code_toolchain_configs_valid() -> None:
     assert MARKDOWNLINT_CONFIG_PATH.is_file(), "Missing .markdownlint.json"
     mdlint_cfg = json.loads(MARKDOWNLINT_CONFIG_PATH.read_text(encoding="utf-8"))
     assert mdlint_cfg.get("default") is True
-    assert mdlint_cfg.get("MD013", {}).get("line_length") == 120
+    assert mdlint_cfg.get("MD013", {}).get("line_length") == 80
     assert mdlint_cfg.get("MD013", {}).get("code_blocks") is False
     assert mdlint_cfg.get("MD013", {}).get("tables") is False
     assert mdlint_cfg.get("MD024", {}).get("siblings_only") is True
@@ -889,3 +889,122 @@ def test_tutorials_and_howtos_assets_and_python_scripts_valid() -> None:
     for py_file in [REPO_ROOT / "bin" / "export_slides_cache.py", *sorted((REPO_ROOT / "scripts").glob("*.py"))]:
         ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
         py_compile.compile(str(py_file), doraise=True)
+
+
+def test_all_published_docs_line_length_80_and_visual_assets() -> None:
+    """Enforce <= 80-char prose lines, Mermaid PNG parity, and verified UI screenshots."""
+    png_magic = b"\x89PNG\r\n\x1a\n"
+    link_full_re = re.compile(r"(!?\[[^\]]*\])\(([^)\n]+)\)")
+    bare_url_re = re.compile(r"https?://[^\s)>]+")
+    image_line_re = re.compile(r"^\s*!\[[^\]]*\]\(([^)\n]+)\)\s*$")
+    excluded_docs = {"ACTION_LOGBOOK.md", "RCA_REGISTER.md"}
+
+    published_docs = [
+        p
+        for p in sorted(DOCS_DIR.rglob("*.md"))
+        if "internal" not in p.relative_to(DOCS_DIR).parts
+        and p.name not in excluded_docs
+    ]
+    assert len(published_docs) >= 31
+
+    def _is_long_url_exempt(line: str) -> bool:
+        tokens: list[str] = []
+
+        def _strip_link(m: re.Match[str]) -> str:
+            tokens.append(m.group(2).strip())
+            return f"{m.group(1)}()"
+
+        def _strip_url(m: re.Match[str]) -> str:
+            tokens.append(m.group(0))
+            return ""
+
+        stripped = bare_url_re.sub(_strip_url, link_full_re.sub(_strip_link, line))
+        return len(stripped) <= 80 and sum(1 for tok in tokens if len(tok) > 40) == 1
+
+    long_line_violations: list[str] = []
+    mermaid_violations: list[str] = []
+    referenced_screenshots: set[str] = set()
+    mermaid_count = 0
+
+    for md_file in published_docs:
+        rel_doc = md_file.relative_to(REPO_ROOT).as_posix()
+        lines = md_file.read_text(encoding="utf-8").splitlines()
+        fence_char: str | None = None
+        fence_len = 0
+        in_mermaid = False
+
+        for idx, raw_line in enumerate(lines):
+            lineno = idx + 1
+            if in_mermaid:
+                if raw_line.strip() == "```":
+                    in_mermaid = False
+                    # Look ahead past blank lines for embedded diagram PNG
+                    embedded_png: Path | None = None
+                    for look_idx in range(idx + 1, min(idx + 6, len(lines))):
+                        cand = lines[look_idx].strip()
+                        if not cand:
+                            continue
+                        m_img = image_line_re.match(cand)
+                        if m_img:
+                            target = m_img.group(1).strip()
+                            if target.endswith(".png"):
+                                embedded_png = (md_file.parent / target).resolve()
+                        break
+                    if embedded_png is None or not embedded_png.is_file():
+                        mermaid_violations.append(f"{rel_doc}:{lineno}: missing embedded Mermaid PNG")
+                    elif not embedded_png.read_bytes().startswith(png_magic) or embedded_png.stat().st_size < 1000:
+                        mermaid_violations.append(f"{rel_doc}:{lineno}: invalid Mermaid PNG {embedded_png}")
+                continue
+
+            if fence_char is not None:
+                if re.match(rf"^\s*{re.escape(fence_char)}{{{fence_len},}}\s*$", raw_line):
+                    fence_char = None
+                    fence_len = 0
+                continue
+
+            if raw_line.startswith("```mermaid"):
+                in_mermaid = True
+                mermaid_count += 1
+                continue
+
+            fence_match = FENCE_RE.match(raw_line)
+            if fence_match:
+                marker = fence_match.group(1)
+                fence_char = marker[0]
+                fence_len = len(marker)
+                continue
+
+            is_exempt_type = (
+                bool(HEADING_RE.match(raw_line))
+                or bool(TABLE_ROW_RE.match(raw_line))
+                or bool(re.match(r"^\s*\[[^\]]+\]:\s", raw_line))
+                or bool(re.match(r"^\s*(?:[-*_]\s*){3,}$", raw_line))
+            )
+            if not is_exempt_type and len(raw_line) > 80 and not _is_long_url_exempt(raw_line):
+                long_line_violations.append(f"{rel_doc}:{lineno} ({len(raw_line)} > 80)")
+
+            for _, target in re.findall(r"(!?\[[^\]]*\])\(([^)\n]+)\)", raw_line):
+                clean = target.strip().split()[0]
+                if "assets/screenshots/" in clean and clean.endswith(".png"):
+                    referenced_screenshots.add(Path(clean).name)
+
+    assert not long_line_violations, "Lines > 80 chars:\n" + "\n".join(long_line_violations[:25])
+    assert mermaid_count >= 20, f"Expected >= 20 Mermaid diagrams, found {mermaid_count}"
+    assert not mermaid_violations, "Mermaid PNG issues:\n" + "\n".join(mermaid_violations)
+
+    expected_shots = {
+        "01-login-portal.png",
+        "02-learner-dashboard.png",
+        "03-module-reader.png",
+        "04-sql-sandbox-lab.png",
+        "05-admin-qualiopi-cockpit.png",
+    }
+    shots_dir = DOCS_DIR / "assets" / "screenshots"
+    for shot in sorted(expected_shots):
+        shot_path = shots_dir / shot
+        assert shot_path.is_file(), f"Missing screenshot: {shot_path}"
+        assert shot_path.read_bytes().startswith(png_magic), f"Invalid PNG magic: {shot_path}"
+        assert shot_path.stat().st_size > 10000, f"Screenshot suspiciously small: {shot_path}"
+    assert expected_shots <= referenced_screenshots, (
+        f"Unreferenced screenshots: {expected_shots - referenced_screenshots}"
+    )

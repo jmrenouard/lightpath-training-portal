@@ -1,133 +1,269 @@
-# Administrator & Trainer Operations Guide — LightPath Training Portal
+# Administrator and Trainer Operations Guide
 
-> **Scope:** Role-based access boundaries (`student`, `trainer`, `admin`), modular Admin partials (`templates/partials/admin/tab_*.php`), Trainer Classroom Cockpit (at-risk learners, completion matrix, 1-click classroom presets, Cohort CSV & Qualiopi JSON exports), Administrator Control Plane (suspend/password reset/bulk ops, throttle unlock, 10 feature flags, 4 deployment profiles, per-course overrides, SHA-256 audit chain status, Docker fleet reaper/heal, `.admin-split-grid` System Health), and Qualiopi / Datadock / SCORM 1.2 compliance workflows.
+> **Scope:** Role boundaries (`student`, `trainer`, `admin`), modular Admin
+> partials (`templates/partials/admin/tab_*.php`), Trainer Classroom Cockpit,
+> Administrator Control Plane, and Qualiopi, Datadock, and SCORM 1.2 workflows.
+
+![Admin and Qualiopi Cockpit](assets/screenshots/05-admin-qualiopi-cockpit.png)
 
 ---
 
 ## 1. Role Matrix (`Auth::VALID_ROLES`)
 
-Role values are validated strictly against `Auth::VALID_ROLES = ['student', 'trainer', 'admin']`:
+The portal checks every role value against
+`Auth::VALID_ROLES = ['student', 'trainer', 'admin']`.
 
 | Capability | `student` | `trainer` (`isStaff`) | `admin` (`isStaff` + `isAdmin`) |
 | :--- | :---: | :---: | :---: |
-| Course catalog, modules, quizzes, labs & notes | Enrolled courses | All courses | All courses |
-| Personal Docker SQL sandbox & Chaos lab | Own container | Own + inspect student | Own + inspect student |
-| Qualiopi Diagnostic, Attendance, Exam, Hot/Cold Satisfaction | Self only | Countersign & inspect | Countersign & inspect |
-| Trainer Cockpit (`cohort`, `qna`, `docker` tabs on `admin.php`) | — (HTTP `403`) | Full access | Full access |
-| Live Classroom Broadcast & Solution/Exam Locks | — | Full access | Full access |
-| Q&A Discussion Moderation (resolve / delete) | — | Full access | Full access |
-| OPCO Attendance, Qualiopi Surveys & SCORM 1.2 Exports | — | Full access | Full access |
-| Bulk Docker Operations (`stop_all`, `prune_stopped`, `refresh_runtime`, `reap_idle`, `heal_chaos`) | — | Full access | Full access |
-| Cohort CSV, Qualiopi JSON & 1-Click Classroom Presets | — | Full access | Full access |
-| Users Tab (`create`, `update`, `delete`, suspend, password reset, bulk ops, throttle unlock, CSV import) | — | Hidden / HTTP `403` | Full access |
-| Courses Tab (`add`, `toggle`, `delete` custom courses) | — | Hidden / HTTP `403` | Full access |
-| Audit Tab (filter, SHA-256 integrity badge & `export_audit_csv`) | — | Hidden / HTTP `403` | Full access |
-| System Tab (10 feature flags, 4 profiles, per-course overrides, JSON export/import, cache flush, 7-probe System Health) | — | Hidden / HTTP `403` | Full access |
+| Course catalog, modules, quizzes, labs, notes | Enrolled courses | All courses | All courses |
+| Personal Docker SQL sandbox and Chaos lab | Own container | Own + inspect student | Own + inspect student |
+| Qualiopi Diagnostic, Attendance, Exam, Surveys | Self only | Countersign and inspect | Countersign and inspect |
+| Trainer Cockpit (`cohort`, `qna`, `docker`) | HTTP `403` | Full access | Full access |
+| Live Classroom Broadcast and Locks | — | Full access | Full access |
+| Q&A Discussion Moderation (resolve, delete) | — | Full access | Full access |
+| OPCO Attendance, Qualiopi Surveys, SCORM 1.2 | — | Full access | Full access |
+| Bulk Docker Operations (`stop_all`, `reap_idle`) | — | Full access | Full access |
+| Cohort CSV, Qualiopi JSON, Classroom Presets | — | Full access | Full access |
+| Users Tab (create, suspend, reset, throttle, CSV) | — | Hidden / HTTP `403` | Full access |
+| Courses Tab (`add`, `toggle`, `delete` custom) | — | Hidden / HTTP `403` | Full access |
+| Audit Tab (filter, SHA-256 badge, CSV export) | — | Hidden / HTTP `403` | Full access |
+| System Tab (10 flags, 4 profiles, 7 probes) | — | Hidden / HTTP `403` | Full access |
 
-> **Security Note:** Attempting any trainer or admin action without the required role returns an explicit HTTP `403` (JSON error for `api_*` routes or restricted access state for web routes).
+> [!NOTE]
+> Any request to a trainer or admin action without the required role returns an
+> explicit HTTP `403` status. JSON `api_*` routes return a JSON error payload,
+> and web routes display a restricted access state.
 
 ---
 
-## 2. Trainer Cockpit (`page=admin`, Tabs: `cohort`, `qna`, `docker`)
+## 2. Trainer Cockpit (`page=admin`)
 
-Trainers and Administrators share the `admin` workspace orchestrated by `src/Http/AdminController.php` and [templates/pages/admin.php](../templates/pages/admin.php), scoped dynamically by `$auth->isAdmin($currentUser)` and lazy-loading datasets into seven clean partial views (`templates/partials/admin/tab_{cohort,users,qna,docker,courses,audit,system}.php`):
+Trainers and Administrators share the `admin` workspace orchestrated by
+`src/Http/AdminController.php` and
+[templates/pages/admin.php](../templates/pages/admin.php).
 
-### 2.1 Executive Cohort KPI Strip, At-Risk Detection & Completion Matrix (`tab_cohort.php`)
-Calculated in a single pass for the active `$currentCourseSlug` using preloaded progress payloads (eliminating N+1 storage reads), rendered across KPI cards with `tabular-nums`:
-- Active student count (`active_students_count` / `students_count`) and staff count (`staff_count`).
-- Cohort average completion (`avg_modules_pct` and `avg_labs_pct` across the active course's real module/lab counts).
-- Certification exam pass count & rate (`exams_passed_count`, `exam_pass_rate`) plus completed diagnostics (`diagnostics_count`); `quizzes_total_count` is also aggregated in the KPI payload.
-- Average signed attendance (`avg_attendance_half_days` half-days and `avg_attendance_hours` at `3.5h` per slot) and Qualiopi survey responses (`surveys_count`).
-- **At-Risk Learner Detection (`AdminService::detectAtRiskLearners()`):** Identifies active enrolled students below the completion threshold (default `20%`) and renders `.at-risk-badge` indicators with actionable risk reasons (`0%` inactivity or `< threshold`).
-- **Module & Lab Completion Matrix (`AdminService::computeModuleCompletionMatrix()`):** Displays per-module and per-lab cohort completion percentages, quiz attempts, and average quiz scores.
-- **Cohort & Qualiopi Exports (`action=export_cohort_csv`, `action=export_qualiopi_json`):**
-  - `AdminService::exportCohortCsv()`: Formula-safe `;`-delimited UTF-8 BOM CSV (`User_ID;Nom;Email;Entreprise;Role;Statut;Modules_Completes;...`).
-  - `AdminService::exportQualiopiJson()`: Consolidated JSON dossier (`schema_version: 2.0`) bundling cryptographic `audit_integrity`, `at_risk_learners`, `module_completion_matrix`, learner attendance/completion metrics, and audit trail records.
+The controller checks `$auth->isAdmin($currentUser)` and lazy-loads datasets
+into seven partial views under `templates/partials/admin/`:
 
-### 2.2 Live Classroom Broadcast, Presets & Security Locks (`save_classroom_state`, `admin_apply_classroom_preset`)
-Trainers control the live workshop state stored per course slug:
-- **1-Click Classroom Presets (`.preset-toolbar` / `action=admin_apply_classroom_preset`):** Instant mode toggles for `lecture`, `guided_lab`, `exam_lockdown`, and `open_review` updating `lock_solutions`, `lock_exam`, and broadcast state atomically.
-- **`broadcast_message`, `broadcast_level`, & `active_track`:** Displays a synchronized top alert banner (`info` / `warning` / etc.) across learner workspaces and sets the active classroom track filter.
-- **`lock_solutions`:** Strips all lab `Corrigé` views and disables `api_run_lab_solution` for students until unlocked.
-- **`lock_exam`:** Prevents non-staff learners (`!$auth->isStaff($currentUser)`) from starting or submitting the 40-question Certification Exam before scheduled exam time.
-- **Per-Learner Cohort Navigation (`return_student_id`, `return_track`):** Opens a learner's individual Attendance sheet or Diagnostic without losing track context.
+- `tab_cohort.php` and `tab_qna.php` and `tab_docker.php`
+- `tab_users.php` and `tab_courses.php` and `tab_audit.php` and `tab_system.php`
+
+```mermaid
+flowchart LR
+    T["Trainer Login"] --> C["Cohort Tab (KPIs and At-Risk)"]
+    C --> P["Apply Classroom Preset (lecture / guided_lab / exam_lockdown)"]
+    P --> D["Docker Tab (Seed, Logs, Reap Idle, Heal Chaos)"]
+    D --> Q["Q&A Tab (Reply and Resolve Threads)"]
+    Q --> E["Compliance Exports (OPCO CSV, Cohort CSV, Qualiopi JSON)"]
+```
+
+![2. Trainer Cockpit (page=admin) diagram 1](assets/diagrams/admin-and-trainer-guide-d1.png)
+
+![LightPath Learner Dashboard](assets/screenshots/02-learner-dashboard.png)
+
+### 2.1 Executive Cohort KPIs, At-Risk Detection, and Completion Matrix
+
+The `tab_cohort.php` partial computes cohort metrics in a single pass for
+`$currentCourseSlug`. Preloaded progress payloads eliminate N+1 storage reads,
+and cards display values with `tabular-nums`:
+
+- **Roster Counts:** Active students (`active_students_count` and
+  `students_count`) and staff count (`staff_count`).
+- **Average Progress:** Cohort completion (`avg_modules_pct` and
+  `avg_labs_pct`) across real module and lab counts.
+- **Evaluations:** Certification pass count and rate (`exams_passed_count`,
+  `exam_pass_rate`), completed diagnostics (`diagnostics_count`), and total quiz
+  attempts (`quizzes_total_count`).
+- **Attendance and Surveys:** Average signed attendance
+  (`avg_attendance_half_days` slots and `avg_attendance_hours` at `3.5h` per
+  slot) and survey responses (`surveys_count`).
+- **At-Risk Detection (`AdminService::detectAtRiskLearners()`):** Flags active
+  enrolled learners below the threshold (default `20%`) with `.at-risk-badge`
+  indicators (`0%` inactivity or `< threshold`).
+- **Completion Matrix (`AdminService::computeModuleCompletionMatrix()`):**
+  Displays per-module and per-lab completion percentages, quiz attempts, and
+  average quiz scores.
+
+Staff members export cohort records through two endpoints:
+
+- **`action=export_cohort_csv` (`AdminService::exportCohortCsv()`):** Emits a
+  formula-safe, semicolon-delimited UTF-8 BOM CSV file.
+- **`action=export_qualiopi_json` (`AdminService::exportQualiopiJson()`):**
+  Emits a JSON dossier (`schema_version: 2.0`) with `audit_integrity`,
+  `at_risk_learners`, `module_completion_matrix`, metrics, and audit logs.
+
+### 2.2 Live Classroom Broadcast, Presets, and Security Locks
+
+Trainers manage live workshop state per course slug using
+`save_classroom_state` and `admin_apply_classroom_preset`:
+
+- **1-Click Presets (`.preset-toolbar`):** `action=admin_apply_classroom_preset`
+  applies `lecture`, `guided_lab`, `exam_lockdown`, or `open_review`. Each
+  preset updates `lock_solutions`, `lock_exam`, and broadcast state atomically.
+- **Broadcast Banner:** `broadcast_message`, `broadcast_level`, and
+  `active_track` show a top alert banner (`info` or `warning`) across learner
+  pages and set the active track filter.
+- **Solution Lock (`lock_solutions`):** Hides lab `Corrigé` views and blocks
+  `api_run_lab_solution` for non-staff users.
+- **Exam Lock (`lock_exam`):** Blocks non-staff users
+  (`!$auth->isStaff($currentUser)`) from starting or submitting the 40-question
+  Certification Exam.
+- **Per-Learner Navigation (`return_student_id`, `return_track`):** Opens an
+  individual learner Attendance sheet or Diagnostic without losing track state.
 
 ### 2.3 Q&A Moderation (`qna` Tab)
-- View all unresolved and resolved course questions (`StorageInterface::getAllCourseDiscussions()`).
-- Reply officially (`action=post_discussion`), mark resolved/reopened (`action=moderate_discussion`, mode resolve), or remove inappropriate posts.
+
+- List all unresolved and resolved course threads via
+  `StorageInterface::getAllCourseDiscussions()`.
+- Reply officially (`action=post_discussion`), resolve or reopen threads
+  (`action=moderate_discussion`), or delete inappropriate posts.
 
 ### 2.4 Classroom Docker Fleet Operations (`docker` Tab)
-- **Fleet Summary KPIs (`DockerManager::getFleetSummary()`):** Reports live vs `cloud_simulated` mode, running/stopped/max container counts, primary cluster state, and idle container telemetry.
-- Inspect active containers per user (`lp_pg18_user_<id>`, port `5500 + userId`).
-- Trigger **Start**, **Restart**, **Stop**, **Seed Sakila/pgbench** (`api_seed_lab`), view **PostgreSQL Logs** (`api_docker_logs`), or **Reset** (`data-cmd="reset"` with mandatory browser confirmation dialog).
-- Execute room-wide cleanup via `action=admin_bulk_docker` (`stop_all`, `prune_stopped`, `refresh_runtime`), **Reap Idle Containers** (`action=admin_reap_idle_docker` -> `DockerManager::reapIdleContainers()`), and **Heal Chaos Locks** (`action=admin_heal_chaos` -> `DockerManager::healChaosScenario()`).
+
+- **Fleet Summary (`DockerManager::getFleetSummary()`):** Reports `docker_live`
+  versus `cloud_simulated` mode, running/stopped/max container counts, primary
+  cluster status, and idle container counts.
+- **Per-User Controls:** Inspect containers (`lp_pg18_user_<id>`, port
+  `5500 + userId`), run **Start**, **Restart**, **Stop**, **Seed**
+  (`api_seed_lab`), read **PostgreSQL Logs** (`api_docker_logs`), or **Reset**
+  (`data-cmd="reset"` with browser confirmation).
+- **Room-Wide Cleanup:** Execute `action=admin_bulk_docker` (`stop_all`,
+  `prune_stopped`, `refresh_runtime`), `action=admin_reap_idle_docker`
+  (`DockerManager::reapIdleContainers()`), and `action=admin_heal_chaos`
+  (`DockerManager::healChaosScenario()`).
 
 ---
 
 ## 3. Administrator Control Plane (`admin`-Only Tabs)
 
-Only `$auth->isAdmin($currentUser)` users see and can submit requests to the four administrative tabs:
+Only `$auth->isAdmin($currentUser)` users can view and submit requests to the
+four administrative tabs.
 
-### 3.1 Users, Bulk Lifecycle & Throttle Management (`tab_users.php`)
-- **Live Filtering (`AdminService::filterUsers()`):** Search by name, email, or company (UTF-8 case-insensitive) and filter by role (`student`, `trainer`, `admin`).
-- **Create, Update, Suspend & Password Reset:** Passwords always use `type="password"` (no hardcoded plaintext default pre-filled in HTML). Role updates strictly check `Auth::VALID_ROLES`. Administrators can toggle account active status (`action=admin_toggle_user_active` -> `setUserActive()`, immediately terminating active sessions for suspended accounts via `Auth::isUserActive()`), reset user passwords (`action=admin_reset_password` -> `adminResetUserPassword()`), or execute bulk operations (`action=admin_bulk_users` via `[data-bulk-select-all]` checkboxes: `enroll`, `suspend`, `activate`).
-- **Login Throttle Inspector & 1-Click Unlock (`action=admin_unlock_throttle`):** Displays active `email|ip` and `ip|<addr>` rate-limit buckets via `StorageInterface::listLoginThrottles()` and clears individual lockouts in 1 click via `clearLoginThrottle()`.
-- **Course Enrollments (`action=admin_update_enrollments`):** Assign specific course slugs to each learner; students can only access assigned slugs (`Auth::canAccessCourse()` defaults unset/`null` enrollments to `['postgresql-18']`, while an explicit empty array `[]` grants zero courses), whereas `trainer` and `admin` always retain global visibility.
-- **Reset Progress (`action=admin_reset_user_progress`):** Clears a learner's module/lab completion and quiz history for a given course slug.
-- **Bulk CSV Import (`action=admin_import_users_csv`):**
-  - Accepts pasted CSV/TSV content (`csv_content` / `csv_payload`), auto-detects `;`, `,`, or `\t` delimiters, strips UTF-8 BOM, and skips optional headers (`name`/`nom`/`fullname`, `email`/`courriel`).
-  - Expected column order: `Name;Email;Company;Role;Password` (minimum 6-character password or random CSPRNG fallback; invalid roles normalize to `student`; names/companies are sanitized via `Security::sanitizeCsvCell()`).
+### 3.1 Users, Bulk Lifecycle, and Throttle Management (`tab_users.php`)
+
+- **Live Filtering (`AdminService::filterUsers()`):** Search by name, email, or
+  company (UTF-8 case-insensitive) and filter by role (`student`, `trainer`,
+  `admin`).
+- **Account Lifecycle:** Password inputs use `type="password"` with zero default
+  values in HTML. Role updates check `Auth::VALID_ROLES`.
+- **Status and Resets:** Toggle active state via
+  `action=admin_toggle_user_active` (`setUserActive()`), which terminates active
+  sessions for suspended accounts via `Auth::isUserActive()`. Reset passwords
+  via `action=admin_reset_password` (`adminResetUserPassword()`).
+- **Bulk Operations (`action=admin_bulk_users`):** Select rows with
+  `[data-bulk-select-all]` checkboxes and run `enroll`, `suspend`, or
+  `activate`.
+- **Login Throttle Unlock (`action=admin_unlock_throttle`):** Inspect active
+  `email|ip` and `ip|<addr>` buckets with
+  `StorageInterface::listLoginThrottles()` and clear lockouts via
+  `clearLoginThrottle()`.
+- **Course Enrollments (`action=admin_update_enrollments`):** Assign course
+  slugs per learner. `Auth::canAccessCourse()` maps unset or `null` enrollments
+  to `['postgresql-18']`, maps an explicit `[]` to zero courses, and grants
+  staff global visibility.
+- **Reset Progress (`action=admin_reset_user_progress`):** Clear module, lab,
+  and quiz completion history for one learner and course slug.
+- **Bulk CSV Import (`action=admin_import_users_csv`):** Paste CSV or TSV text
+  (`csv_content` or `csv_payload`). The parser detects `;`, `,`, or `\t`, strips
+  UTF-8 BOM, and skips header rows. It expects
+  `Name;Email;Company;Role;Password`, sets a CSPRNG fallback password, maps
+  invalid roles to `student`, and calls `Security::sanitizeCsvCell()`.
 
 ### 3.2 Course Catalog (`tab_courses.php`)
-- **Register Custom Course (`action=admin_add_course`):** Adds external Markdown/course directories (verified inside the workspace via `Security::isPathInside()`) into `custom_courses.json`, while rejecting reserved built-in slugs such as `'postgresql-18'`.
-- **Toggle & Delete (`action=admin_toggle_course`, `action=admin_delete_course`):** Activate, deactivate, or delete custom course entries cleanly without touching core configuration files.
 
-### 3.3 Audit Trail, SHA-256 Chain Verification & CSV Export (`tab_audit.php`)
-- **Retention & Rotation:** Active log holds up to `1,000` events; older records automatically archive into monthly `audit_logs_YYYYMM` buckets (`JsonStorage::logAuditEvent()`).
-- **Tamper-Evident SHA-256 Hash Chain Badge (`.integrity-pill-ok` / `.integrity-pill-error`):** Evaluates `verifyAuditIntegrity(true)` via `AdminService::buildAuditExportMetadata()` across active and monthly archives, reporting total checked entries, chained entries, tolerated pre-chain historical records (`legacy_unchained`), and any broken/tampered chain links (`broken_links_count`).
-- **Filter & Export (`AdminService::filterAuditLogs()`, `action=export_audit_csv`):** The Audit tab lazy-loads `$storage->getAuditLogs(200, true)` (including monthly archives), while `action=export_audit_csv` filters up to `1,000` archived/active entries (`$storage->getAuditLogs(1000, true)`) by `category` prefix (e.g., `AUTH_`, `ADMIN_`, `DOCKER_`) and `actor`/detail text into a sanitized UTF-8 BOM `;`-delimited CSV (`Security::sanitizeCsvCell()`).
+- **Register Custom Course (`action=admin_add_course`):** Add external course
+  directories verified via `Security::isPathInside()` into
+  `custom_courses.json`. Reserved slugs such as `'postgresql-18'` are rejected.
+- **Toggle and Delete (`action=admin_toggle_course`, `admin_delete_course`):**
+  Enable, disable, or delete custom course entries without editing core config.
 
-### 3.4 Modular Feature Flags, Deployment Profiles, Per-Course Overrides & System Health (`tab_system.php`)
-- **10 Categorized Runtime Feature Toggles (`action=admin_save_features` via `FeatureManager`):**
+### 3.3 Audit Trail, SHA-256 Chain Verification, and CSV Export (`tab_audit.php`)
+
+- **Retention and Rotation:** Active logs hold up to `1,000` events. Older
+  records archive automatically into monthly `audit_logs_YYYYMM` buckets via
+  `JsonStorage::logAuditEvent()`.
+- **Tamper-Evident SHA-256 Chain:**
+  `AdminService::buildAuditExportMetadata()` calls `verifyAuditIntegrity(true)`
+  across active and archived logs. It reports total checked entries, chained
+  entries, pre-chain `legacy_unchained` records, and `broken_links_count` using
+  `.integrity-pill-ok` or `.integrity-pill-error`.
+- **Filter and Export (`action=export_audit_csv`):**
+  - The Audit tab lazy-loads `$storage->getAuditLogs(200, true)`.
+  - `export_audit_csv` filters up to `1,000` entries via
+    `AdminService::filterAuditLogs()` by `category` (`AUTH_`, `ADMIN_`,
+    `DOCKER_`) and `actor`, sanitized by `Security::sanitizeCsvCell()`.
+
+### 3.4 Feature Flags, Profiles, Overrides, and System Health (`tab_system.php`)
+
+Administrators toggle 10 categorized runtime flags via
+`action=admin_save_features` and `FeatureManager`:
 
 | Flag Key | Category | Dependencies | Effect When Disabled |
 | :--- | :--- | :--- | :--- |
-| `self_registration` | Authentification & Accès | — | Hides self-registration form on login and blocks `action=register` |
-| `demo_quick_login` | Authentification & Accès | — | Hides 1-click Admin/Trainer/Student demo buttons on login |
-| `docker_labs` | Laboratoires & Pratique | — | Hides live Docker container controls, Savepoints, `pgbench`, PG18 Diag, Readiness & SQL workbench |
-| `chaos_engineering` | Laboratoires & Pratique | `docker_labs` | Disables Chaos fault injection (`api_chaos`) — automatically disabled when `docker_labs` is off |
-| `gamification` | Pédagogie & Engagement | — | Hides XP bar, DBA rank, and competency badges |
-| `qna_forum` | Pédagogie & Engagement | — | Hides module/lab Q&A thread forms |
-| `personal_notes` | Pédagogie & Engagement | — | Hides learner personal notes sidebar link (`notes`) and blocks note editing/export |
-| `flashcards_srs` | Pédagogie & Engagement | — | Hides spaced-repetition flashcards sidebar link (`flashcards`) and blocks SRS endpoints |
-| `scorm_export` | Conformité & Exports | — | Hides and guards SCORM 1.2 manifest/ZIP export controls |
-| `cold_satisfaction_j60` | Conformité & Exports | — | Hides the Qualiopi J+60 delayed satisfaction workflow |
+| `self_registration` | Authentication and Access | — | Hides registration form and blocks `action=register` |
+| `demo_quick_login` | Authentication and Access | — | Hides 1-click demo login buttons on login page |
+| `docker_labs` | Labs and Practice | — | Hides Docker controls, Savepoints, `pgbench`, PG18 Diag, Readiness, SQL workbench |
+| `chaos_engineering` | Labs and Practice | `docker_labs` | Disables `api_chaos` fault injection automatically when `docker_labs` is off |
+| `gamification` | Pedagogy and Engagement | — | Hides XP bar, DBA rank, and competency badges |
+| `qna_forum` | Pedagogy and Engagement | — | Hides module and lab Q&A thread forms |
+| `personal_notes` | Pedagogy and Engagement | — | Hides `notes` sidebar link and blocks note editing and export |
+| `flashcards_srs` | Pedagogy and Engagement | — | Hides `flashcards` sidebar link and blocks SRS endpoints |
+| `scorm_export` | Compliance and Exports | — | Hides and blocks SCORM 1.2 manifest and ZIP export controls |
+| `cold_satisfaction_j60` | Compliance and Exports | — | Hides the Qualiopi J+60 delayed satisfaction workflow |
 
-- **Deployment Feature Profiles (`action=admin_apply_feature_profile`):** 1-click profiles via `FeatureManager::applyProfile()`: `full_enterprise`, `classroom_workshop`, `exam_lockdown`, and `static_hosting_nodocker`.
-- **Per-Course Feature Overrides (`action=admin_save_course_features`):** Calls `FeatureManager::setCourseOverrides()` / `clearCourseOverrides()` to tailor any of the 10 flags for a specific course slug.
-- **Configuration JSON Export / Import (`export_features_json`, `admin_import_features_json`):** `FeatureManager::exportConfigJson()` and `importConfigJson()` allow portable snapshot transfer across LMS instances.
-- **Catalog Cache Flush (`action=admin_clear_cache`):** Calls `CourseRepository::clearCatalogCache(): int` and records the count of deleted cache files.
-- **System Health Diagnostics (`.admin-split-grid` + `AdminService::getSystemHealthReport()`):** Rendered in a balanced 2-column `.admin-split-grid` with `.table-col-nowrap` status badges across **7 real-time probes**:
-  1. PHP version & required extensions (`json`, `mbstring`, `zip`, `pdo`).
-  2. Persistence status (PDO active flag & `$pdoCheck->getLastError()` diagnostics vs writable JSON directory).
-  3. Cache directory writability and active footprint (`storage/data/parsed_cache/*.html` & `catalog_cache_*.json`).
-  4. Docker orchestration runtime (`wsl`/`native`/`cloud_simulated`, active vs total lab containers).
-  5. Loaded course catalog count (`$courseRepo->getAllCourses()`).
-  6. Production secret hygiene (`LMS_CERT_HMAC_SECRET` / `APP_SECRET` presence and non-default Docker password check).
-  7. Tamper-evident SHA-256 audit chain integrity (`Chaîne Audit SHA-256` via `buildAuditExportMetadata()`).
+Additional controls on `tab_system.php` include:
+
+- **Deployment Profiles (`action=admin_apply_feature_profile`):** Apply
+  `full_enterprise`, `classroom_workshop`, `exam_lockdown`, or
+  `static_hosting_nodocker` via `FeatureManager::applyProfile()`.
+- **Per-Course Overrides (`action=admin_save_course_features`):** Call
+  `FeatureManager::setCourseOverrides()` or `clearCourseOverrides()` to tailor
+  any of the 10 flags for one course slug.
+- **JSON Config Export and Import (`export_features_json`,
+  `admin_import_features_json`):** Transfer snapshots with
+  `FeatureManager::exportConfigJson()` and `importConfigJson()`.
+- **Catalog Cache Flush (`action=admin_clear_cache`):** Run
+  `CourseRepository::clearCatalogCache(): int` and log the deleted file count.
+
+The **System Health** panel (`.admin-split-grid` +
+`AdminService::getSystemHealthReport()`) runs 7 real-time probes with
+`.table-col-nowrap` status badges:
+
+1. PHP version and required extensions (`json`, `mbstring`, `zip`, `pdo`).
+2. Persistence status (PDO active flag and `$pdoCheck->getLastError()` versus
+   writable JSON directory).
+3. Cache directory writability and footprint (`storage/data/parsed_cache/*.html`
+   and `catalog_cache_*.json`).
+4. Docker orchestration runtime (`wsl`, `native`, or `cloud_simulated`, plus
+   active versus total containers).
+5. Loaded course catalog count (`$courseRepo->getAllCourses()`).
+6. Production secret hygiene (`LMS_CERT_HMAC_SECRET` or `APP_SECRET` presence
+   and non-default Docker password check).
+7. Tamper-evident SHA-256 audit chain integrity via
+   `buildAuditExportMetadata()`.
 
 ---
 
-## 4. Qualiopi, Datadock & SCORM 1.2 Compliance Workflows
+## 4. Qualiopi, Datadock, and SCORM 1.2 Compliance Workflows
 
-1. **Positioning Diagnostic (`page=diagnostic`):** `15` balanced QCM questions (`LmsCatalog::getDiagnosticQuestions()`) mapping learners automatically to recommended tracks:
-   - Score `< 45%` -> `fondamentaux-sql`
-   - Score `45% – 74%` -> `cursus-complet`
-   - Score `>= 75%` -> `performance-tuning`
-2. **Half-Day OPCO Attendance (`page=attendance`, `J1_AM`..`J11_PM`):** Learner digital signature + IP timestamp paired with Trainer countersignature (`sign_trainer_attendance`), exported cleanly via `action=export_attendance_csv` (`;`-delimited UTF-8 BOM CSV labeling roles as `PERSONNEL FORMATEUR`, `AUCUNE (ABSENT)`, and `STAFF (N/A)` as appropriate).
-3. **Formative & Summative Evaluation:**
-   - Per-module Quiz QCMs graded server-side (`api_submit_quiz`).
-   - 7-pillar Practical Labs validated via SQL oracles (`api_validate_lab`).
-   - **Final Certification Exam (`page=exam`):** `40` balanced questions (`8` across each of `5` DBA domains), `75%` pass threshold, issuing a CSPRNG code `LP-PG18-CERT-<uid>-<8HEX>` verifiable publicly at `index.php?page=verify&code=...` with an offline SVG QR badge (`Security::renderVerificationQrSvg()`).
-4. **Hot & Cold J+60 Satisfaction (`page=satisfaction`):** Immediate end-of-session rating plus J+60 post-training impact follow-up, consolidated via `action=export_qualiopi_csv`.
-5. **SCORM 1.2 LMS Interoperability (`export_scorm_manifest`, `export_scorm_zip`):** Staff-gated exports packaging `imsmanifest.xml` and course SCO references using `ZipArchive` or pure-PHP PKZIP store fallback (`DownloadController::buildScorm12ZipPackage()`).
+1. **Positioning Diagnostic (`page=diagnostic`):** `15` balanced QCM items
+   (`LmsCatalog::getDiagnosticQuestions()`) assign learners to recommended
+   tracks:
+   - Score `< 45%` maps to `fondamentaux-sql`.
+   - Score `45%` to `74%` maps to `cursus-complet`.
+   - Score `>= 75%` maps to `performance-tuning`.
+2. **Half-Day OPCO Attendance (`page=attendance`, `J1_AM`..`J11_PM`):** Learner
+   signatures record an IP timestamp and pair with trainer countersignatures
+   (`sign_trainer_attendance`). Export via `action=export_attendance_csv`.
+3. **Formative and Summative Evaluation:**
+   - Module quizzes run server-side grading (`api_submit_quiz`).
+   - Practical 7-pillar labs validate via SQL oracles (`api_validate_lab`).
+   - Final Exam (`page=exam`) asks `40` questions (`8` per DBA domain, `75%`
+     pass threshold) and issues `LP-PG18-CERT-<uid>-<8HEX>` verifiable at
+     `index.php?page=verify&code=...` with an offline SVG QR code
+     (`Security::renderVerificationQrSvg()`).
+4. **Hot and Cold J+60 Satisfaction (`page=satisfaction`):** Record immediate
+   and J+60 feedback, then export via `action=export_qualiopi_csv`.
+5. **SCORM 1.2 Interoperability (`export_scorm_manifest`, `export_scorm_zip`):**
+   Package `imsmanifest.xml` and SCO files using `ZipArchive` or the pure-PHP
+   PKZIP fallback (`DownloadController::buildScorm12ZipPackage()`).

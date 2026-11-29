@@ -1,6 +1,8 @@
 # Environment Variables, Application Config, and Feature Flags
 
-Exact configuration parameters, runtime environment variables, course registry schema, modular feature toggles, and PHP runtime specifications for LightPath Training Portal (`v2.0.0`, Ref. `LP-LMS-QUALIOPI-2026`).
+Configuration parameters, runtime environment variables, course registry
+schema, modular feature toggles, and PHP runtime specifications for LightPath
+Training Portal (`v2.0.0`, Ref. `LP-LMS-QUALIOPI-2026`).
 
 ## 1. Runtime and Storage Environment Variables
 
@@ -65,7 +67,9 @@ Exact configuration parameters, runtime environment variables, course registry s
 
 ## 6. Modular Feature Flags (`config/features.php`)
 
-Runtime values saved in storage (`features` key) supersede defaults. `FeatureManager::isEnabled()` evaluates recursive `requires` dependencies and optional per-course overrides (`course_feature_overrides`).
+Runtime values saved in storage (`features` key) supersede defaults.
+`FeatureManager::isEnabled()` evaluates recursive `requires` dependencies and
+optional per-course overrides (`course_feature_overrides`).
 
 | Flag Key | Category | Default | `requires` | Effect When Disabled |
 | :--- | :--- | :--- | :--- | :--- |
@@ -108,6 +112,9 @@ Runtime values saved in storage (`features` key) supersede defaults. `FeatureMan
 
 ## Related Procedures and Architecture
 
-- Configure feature flags, profiles, and custom courses: [Configure Feature Flags and Courses](../../02-how-to-guides/operations/configure-feature-flags-and-courses.md)
-- Deploy portal with Docker and PDO storage: [Deploy Portal with Docker and PDO](../../02-how-to-guides/deployment/deploy-portal-docker-and-pdo.md)
-- Architectural rationale and dual-driver persistence: [Zero-Dependency LMS Architecture](../../04-explanation/architecture-overview/zero-dependency-lms-architecture.md)
+- Configure feature flags, profiles, and custom courses:
+  [Configure Feature Flags and Courses](../../02-how-to-guides/operations/configure-feature-flags-and-courses.md)
+- Deploy portal with Docker and PDO storage:
+  [Deploy Portal with Docker and PDO](../../02-how-to-guides/deployment/deploy-portal-docker-and-pdo.md)
+- Architectural rationale and dual-driver persistence:
+  [Zero-Dependency LMS Architecture](../../04-explanation/architecture-overview/zero-dependency-lms-architecture.md)
