@@ -1,12 +1,17 @@
-# System Architecture — LightPath Training Portal
+# System Architecture
 
-> **Scope:** Runtime topology, request dispatch, persistence drivers, course-pack engine, Docker lab bridge, and self-hosted UI architecture for `lightpath-training-portal`.
+> **Scope:** Runtime topology, request dispatch, persistence drivers,
+> course-pack engine, Docker lab bridge, and self-hosted UI architecture for
+> `lightpath-training-portal`.
 
 ---
 
 ## 1. System Topology
 
-The LMS runs as a domain-modular PHP 8.1+ (PHP 8.3+ target) web application backed either by atomic local JSON stores or a PDO database, consuming an external multi-track Markdown/Slide course pack (`../training_postgresql`) and optionally orchestrating per-student PostgreSQL 18 Docker containers.
+The LMS runs as a domain-modular PHP 8.1+ (PHP 8.3+ target) web application.
+It uses atomic JSON files or a PDO database and reads Markdown course packs
+(`../training_postgresql`). It also orchestrates per-student PostgreSQL 18
+Docker containers.
 
 ```mermaid
 flowchart LR
@@ -22,18 +27,31 @@ flowchart LR
     ENG -->|"Isolated DB (Port 5500 + userId)"| PG["lp_pg18_user_{id} (PostgreSQL 18 + Sakila + pgbench)"]
 ```
 
+![1. System Topology diagram 1](assets/diagrams/architecture-d1.png)
+
 ---
 
-## 2. Bootstrap & Request Lifecycle
+## 2. Bootstrap and Request Lifecycle
 
-Every HTTP request and CLI utility loads [src/bootstrap.php](../src/bootstrap.php):
-1. Configures timezone to `Europe/Paris`.
-2. Registers an anonymous PSR-4 autoloader mapping namespace prefix `LightPath\LMS\` to `src/`.
-3. For web SAPI requests (not CLI):
-   - Aligns `session.gc_maxlifetime` and session cookie `lifetime` dynamically with `'session_idle_ttl'` (`7200`s default in [config/app.php](../config/app.php)) and hardens session parameters (`session.use_strict_mode=1`, `session.use_only_cookies=1`, `httponly=true`, `samesite=Lax`, and TLS-conditional `secure`).
-   - Starts the PHP session and emits hardened HTTP headers via `Security::sendSecurityHeaders()` (strict `style-src 'self'` and SHA-256 locked `script-src`).
+Every HTTP request and CLI command loads
+[src/bootstrap.php](../src/bootstrap.php):
 
-### Front Controller & Domain Router ([public/index.php](../public/index.php) -> `src/Http/*`)
+1. Set timezone to `Europe/Paris`.
+2. Register an anonymous PSR-4 autoloader mapping `LightPath\LMS\` to `src/`.
+3. For web SAPI requests (excluding CLI):
+   - Align `session.gc_maxlifetime` and cookie `lifetime` with
+     `session_idle_ttl` (`7200`s default in
+     [config/app.php](../config/app.php)).
+   - Enforce `session.use_strict_mode=1`, `session.use_only_cookies=1`,
+     `httponly=true`, `samesite=Lax`, and TLS-conditional `secure`.
+   - Start the PHP session and emit security headers via
+     `Security::sendSecurityHeaders()` (strict `style-src 'self'` and SHA-256
+     locked `script-src`).
+
+### Front Controller and Domain Router
+
+[public/index.php](../public/index.php) routes requests to `src/Http/*`
+controllers.
 
 ```mermaid
 flowchart TD
@@ -46,7 +64,15 @@ flowchart TD
     ROUTE -->|"Trainer / Admin Cockpit"| ADM["AdminController -> templates/pages/admin.php -> templates/partials/admin/tab_*.php"]
 ```
 
-Resolving `P1-7`, request orchestration is cleanly partitioned into four domain controllers under `src/Http/` (`AuthController`, `LearnerController`, `LabApiController`, `AdminController`), while [public/index.php](../public/index.php) remains a lean front controller preserving backward-compatible routing guards and calling `session_write_close()` on streaming and concurrent AJAX endpoints.
+![Front Controller diagram](assets/diagrams/architecture-d2.png)
+
+Resolving `P1-7`, request orchestration splits cleanly across four controllers
+under `src/Http/` (`AuthController`, `LearnerController`, `LabApiController`,
+`AdminController`).
+
+[public/index.php](../public/index.php) remains a lean front controller that
+preserves routing guards and calls `session_write_close()` on streaming and
+concurrent AJAX endpoints.
 
 ---
 
@@ -54,19 +80,21 @@ Resolving `P1-7`, request orchestration is cleanly partitioned into four domain 
 
 | Domain | Classes | Responsibilities |
 | :--- | :--- | :--- |
-| **HTTP Controllers** | `AuthController`, `LearnerController`, `LabApiController`, `AdminController` | Domain request handling, CSRF + `Security::verifySameOriginRequest()` guards, RBAC `403` enforcement, feature-flag checks, JSON API & page view dispatch |
-| **Security & Governance** | `Security`, `Auth`, `FeatureManager` | CSRF tokens, strict zero-`unsafe-inline` `style-src 'self'` + SHA-256 `script-src`, `sendStandaloneDocumentCspHeader()`, same-origin verification, path/CSV sanitization, `isUserActive()` gating, session regeneration, 10 categorized feature flags (`personal_notes`, `flashcards_srs` added), `requires` dependencies, 4 deployment profiles, per-course overrides, JSON config export/import |
-| **Administration** | `AdminService` | Course-scoped Cohort KPIs (zero N+1), at-risk learner detection (`detectAtRiskLearners()`), module completion matrix (`computeModuleCompletionMatrix()`), Cohort CSV & Qualiopi JSON exports, user/audit filtering, System Health probes (PHP, PDO + `getLastError()`, `parsed_cache`/`catalog_cache`, Docker, audit hash chain) |
-| **Persistence** | `StorageInterface`, `JsonStorage`, `PdoStorage` | Atomic key-value store across 16+ domain collections (users, progress, courses, tamper-evident `audit_logs` + `audit_logs_YYYYMM`, diagnostic, exam, time, attendance, satisfaction, cold satisfaction, certificates, bookmarks, flashcards, discussions, classroom state, login throttles, feature flags, per-course feature overrides) |
-| **Pedagogy & Gamification** | `Gamification`, `LmsCatalog` | XP calculation, 5 DBA ranks, 8 achievement badges, 15-question diagnostic, 40-question final exam across 5 DBA domains, 53 SRS flashcards, 56 glossary entries, SCORM 1.2 XML |
-| **Content & Streaming** | `CourseRepository`, `MarkdownParser`, `DownloadController` | Course discovery, fingerprint cache invalidation, Markdown-to-HTML rendering, 5 GitHub alerts, slide deck extraction, 7-pillar Enonce/Corrige split, `resolveHttpRange()` HTTP `206` / `416` streaming, standalone HTML frame CSP, ZIP/SCORM packaging |
-| **Container Labs** | `DockerManager`, `LabSqlRunner`, `SakilaSeeder` | WSL2/native Docker orchestration with `proc_open` timeouts, container quotas, per-user savepoints/restore, bounded `pgbench`, idle container reaper, fleet summary, chaos heal, `lms_student` + `pg_read_all_stats` SQL sandbox, schema inspector, live PG18 diagnostics, 34-lab readiness checks, 34 deterministic oracles, full Sakila + 1,000-row `pgbench` seeding |
+| **HTTP Controllers** | `AuthController`, `LearnerController`, `LabApiController`, `AdminController` | Request handling, CSRF and `Security::verifySameOriginRequest()` guards, RBAC `403`, feature gates, JSON and page dispatch |
+| **Security and Governance** | `Security`, `Auth`, `FeatureManager` | CSRF tokens, `style-src 'self'`, SHA-256 `script-src`, `sendStandaloneDocumentCspHeader()`, path and CSV guards, `isUserActive()`, 10 flags, 4 profiles, per-course overrides |
+| **Administration** | `AdminService` | Course-scoped KPIs (zero N+1), `detectAtRiskLearners()`, `computeModuleCompletionMatrix()`, Cohort CSV and Qualiopi JSON, user and audit filters, 7 System Health probes |
+| **Persistence** | `StorageInterface`, `JsonStorage`, `PdoStorage` | Atomic key-value store across 16+ collections (users, progress, courses, tamper-evident `audit_logs` + `audit_logs_YYYYMM`, exams, attendance, surveys, throttles, flags) |
+| **Pedagogy and Gamification** | `Gamification`, `LmsCatalog` | XP calculation, 5 DBA ranks, 8 badges, 15-question diagnostic, 40-question final exam across 5 DBA domains, 53 SRS flashcards, 56 glossary entries, SCORM 1.2 XML |
+| **Content and Streaming** | `CourseRepository`, `MarkdownParser`, `DownloadController` | Course discovery, fingerprint cache invalidation, Markdown rendering, 5 GitHub alerts, slide extraction, 7-pillar split, `resolveHttpRange()` (`206`/`416`), ZIP/SCORM |
+| **Container Labs** | `DockerManager`, `LabSqlRunner`, `SakilaSeeder` | WSL2/native Docker via `proc_open` timeouts, quotas, savepoints, bounded `pgbench`, idle reaper, chaos heal, `lms_student` SQL sandbox, PG18 diag, 34-lab readiness and oracles, Sakila + 1,000-row `pgbench` seeding |
 
 ---
 
-## 4. Dual Persistence & Concurrency Design
+## 4. Dual Persistence and Concurrency Design
 
-`StorageInterface` decouples domain services from storage implementation. Both drivers guarantee atomic read-modify-write semantics through `mutateFile(string $name, callable $mutator, mixed $default = [])`.
+`StorageInterface` decouples domain services from storage backends. Both drivers
+provide atomic read-modify-write semantics via
+`mutateFile(string $name, callable $mutator, mixed $default = [])`.
 
 ```mermaid
 sequenceDiagram
@@ -80,42 +108,81 @@ sequenceDiagram
     Caller->>Lock: Release Lock (LOCK_UN / COMMIT)
 ```
 
+![Dual Persistence diagram](assets/diagrams/architecture-d3.png)
+
 ### Driver Comparison
 
 | Aspect | `JsonStorage` (`LMS_STORAGE_DRIVER=json`) | `PdoStorage` (`LMS_STORAGE_DRIVER=pdo`) |
 | :--- | :--- | :--- |
 | **Locking Mechanism** | `fopen('<name>.lock', 'c+')` + `flock($fp, LOCK_EX)` | `PDO::beginTransaction()` + `SELECT payload FROM lms_kv_store WHERE store_key = :k FOR UPDATE` |
-| **Write Atomicity** | Write to `.tmp.<pid>.<uniqid>`, `rename()` with short Windows backoff retry | PostgreSQL/SQLite `ON CONFLICT (store_key) DO UPDATE`; MySQL `ON DUPLICATE KEY UPDATE` |
-| **Audit Log Lifecycle** | Active window capped at `1,000` entries with SHA-256 chain links (`prev_hash`, `entry_hash`); overflow rotated to `audit_logs_YYYYMM`; `getAuditLogs($limit, true)` merges archives newest-first; `verifyAuditIntegrity()` verifies chain links cleanly (`legacy_unchained` tolerated) | Identical logical keys, SHA-256 hash chain, and monthly archive merging in `lms_kv_store` |
-| **Failure Handling** | Corruption backup before default reset; returns explicit status | Falls back gracefully if DB unreachable at boot; logs & retains `getLastError()` on runtime write failures |
+| **Write Atomicity** | Write `.tmp.<pid>.<uniqid>`, `rename()` with Windows retry backoff | PostgreSQL/SQLite `ON CONFLICT (store_key) DO UPDATE`, MySQL `ON DUPLICATE KEY UPDATE` |
+| **Audit Log Lifecycle** | Active window capped at `1,000` with SHA-256 chain (`prev_hash`, `entry_hash`), rotated to `audit_logs_YYYYMM`, `getAuditLogs($limit, true)` merges newest-first, `verifyAuditIntegrity()` checks chain | Same logical keys, SHA-256 hash chain, and monthly archive merging in `lms_kv_store` |
+| **Failure Handling** | Corruption backup before default reset, returns explicit status | Falls back gracefully if DB unreachable at boot, retains `getLastError()` on runtime write failures |
 
 ---
 
-## 5. Course-Pack Discovery & Multi-Layer Caching
+## 5. Course-Pack Discovery and Multi-Layer Caching
 
-To maintain sub-50ms page loads across 34 long-form modules, 34 labs, 69 cheatsheets, and 35 `pgscripts`, parsing is memoized across two cache layers keyed by file modification times:
+To keep page loads under 50ms across 34 modules, 34 labs, 69 cheatsheets, and
+35 `pgscripts`, parsing uses two file-mtime cache layers:
 
 1. **Course Catalog Cache (`storage/data/catalog_cache_<slug>.json`):**
-   - Managed by `CourseRepository::loadCourse()` and invalidated automatically via `computeCatalogFingerprint()` (`v8_rca164` + directory and `.md` mtime checksums) or manually via `clearCatalogCache(): int` from the Admin System panel.
+   - Managed by `CourseRepository::loadCourse()`.
+   - Invalidated via `computeCatalogFingerprint()` (`v8_rca164` plus directory
+     and `.md` mtimes) or manually via `clearCatalogCache(): int`.
 2. **Parsed Markdown Cache (`storage/data/parsed_cache/*.json`):**
-   - `MarkdownParser::parseModuleFile()` caches rendered HTML, Table of Contents, extracted quiz QCMs, and slide metadata keyed by `md5('mod_v8_rca158:' . $courseSlug . ':' . $mdPath . ':' . $mtime . ':' . $manifestMtime)`.
-   - `MarkdownParser::parseLabFile()` caches full, Enonce-only, Corrige-only HTML/TOC plus extracted SQL code snippets keyed by `md5('lab_v9_rca158:' . $courseSlug . ':' . $mdPath . ':' . $mtime)`.
-3. **Static Visual Caches (`public/assets/` & `$sourceRoot/assets/`):**
-   - `public/assets/slides_cache/<module_id>/slide_NNN.png` + `manifest.json` generated offline by [bin/export_slides_cache.py](../bin/export_slides_cache.py) for 1:1 Studio slide alignment.
-   - `$sourceRoot/assets/mermaid_cache/mermaid_<sha256_first16>.png` Retina 2x pre-rendered course-pack diagrams resolved in `MarkdownParser::renderMermaidBlock()` (via `resolveAssetUrl()` or `?action=course_asset`), falling back to local `public/assets/mermaid.min.js` when uncached.
+   - `MarkdownParser::parseModuleFile()` caches HTML, TOC, QCMs, and slides
+     using key `md5('mod_v8_rca158:' . ... . $manifestMtime)`.
+   - `MarkdownParser::parseLabFile()` caches full, Enonce, and Corrige HTML/TOC
+     plus SQL snippets keyed by
+     `md5('lab_v9_rca158:' . $courseSlug . ':' . $mdPath . ':' . $mtime)`.
+3. **Static Visual Caches (`public/assets/` and `$sourceRoot/assets/`):**
+   - `public/assets/slides_cache/<module_id>/slide_NNN.png` and `manifest.json`
+     are generated offline by
+     [bin/export_slides_cache.py](../bin/export_slides_cache.py).
+   - `$sourceRoot/assets/mermaid_cache/mermaid_<sha256_first16>.png` stores
+     Retina 2x diagrams resolved in `MarkdownParser::renderMermaidBlock()`,
+     falling back to local `public/assets/mermaid.min.js` when uncached.
 
 ---
 
-## 6. Frontend & Responsive UI Architecture
+## 6. Frontend and Responsive UI Architecture
 
-- **Design Tokens (`public/assets/css/app.css`):**
-  - Brand Palette: Dark theme Obsidian `#0B1120`, Navy `#0F172A`, Surface `#1E293B`, LightPath Cyan `#00B0F0` / `#38BDF8`; Light theme Slate `#F8FAFC` / `#F1F5F9`.
-  - **WCAG 2.1 AA Compliance:** `--text-muted` uses `#94A3B8` on dark surfaces (`>= 6.9:1` on `#0F172A`) and `#475569` on light surfaces, accompanied by `:focus-visible` outlines, `@media (prefers-reduced-motion: reduce)`, skip-to-content navigation, and explicit `<label for>`/`aria-label` bindings.
-  - **Numeric Precision:** All KPI counters, latency timings, TPS rates, XP metrics, and cohort tables enforce `font-variant-numeric: tabular-nums`.
-  - **Strict CSP Zero-Inline-Style Architecture (`P1-6` Resolved):** Zero inline `style=` attributes exist across `src/` or `templates/`; dynamic progress widths hydrate via `data-progress` attributes in CSSOM, while the Admin `system` tab uses `.admin-split-grid` (`minmax(0, 1.15fr) minmax(0, 1fr)` collapsing cleanly below `1100px`) and `.table-col-nowrap` to prevent narrow-column wrapping.
-- **Workspace Shell (`templates/layout.php` & Admin Partials):**
-  - Dual collapsible sidebars (left curriculum navigation + module filter `#sidebar-module-filter`; right sticky contextual Table of Contents with ScrollSpy `updateScrollSpy` / `centerElementInScrollBox`). `notes` and `flashcards` navigation links are gated per course via `FeatureManager::isEnabledForCourse()`.
-  - [templates/pages/admin.php](../templates/pages/admin.php) dispatches lazily to 7 clean partials under `templates/partials/admin/tab_{cohort,users,qna,docker,courses,audit,system}.php`.
-  - `body { overflow-x: clip }` preserves `position: sticky` behavior on the right sidebar without horizontal overflow, while sidebars auto-collapse at `<= 1024px` (`@media (max-width: 1024px)`) and grids stack cleanly down to `375x812` mobile viewports.
-- **Client Interactivity (`public/assets/js/app.js`):**
-  - Vanilla ES6 module-free script loaded with `defer` (including on `login.php`, eliminating inline `<script>` tags under strict CSP) handling dark/light theme + logo sync (`syncThemeLogos`), `[data-demo-email]` quick-login, `data-progress` CSSOM width hydration, `[data-bulk-select-all]` admin table toggling, `buildApiUrl()`/`postApiJson()` helpers, `data-filter-table` client search, dual slide viewer (`switchSlideEngine`), SQL workbench Base64 UTF-8 transport via `TextDecoder` + `Uint8Array`, `Ctrl+Enter` SQL execution, Savepoints/`pgbench`/PG18 Diag/Readiness toolbar actions, schema browser rendering, and delegated event handlers.
+### Design Tokens (`public/assets/css/app.css`)
+
+- **Brand Palette:** Dark theme uses Obsidian `#0B1120`, Navy `#0F172A`,
+  Surface `#1E293B`, and Cyan `#00B0F0` / `#38BDF8`. Light theme uses Slate
+  `#F8FAFC` / `#F1F5F9`.
+- **WCAG 2.1 AA Compliance:** `--text-muted` uses `#94A3B8` on dark surfaces
+  (`>= 6.9:1` on `#0F172A`) and `#475569` on light surfaces. UI controls include
+  `:focus-visible` outlines, `@media (prefers-reduced-motion: reduce)`, skip
+  links, and explicit `<label for>` and `aria-label` attributes.
+- **Numeric Precision:** KPI counters, timings, TPS rates, XP metrics, and
+  cohort tables enforce `font-variant-numeric: tabular-nums`.
+- **Zero-Inline-Style CSP (`P1-6` Resolved):** Zero `style=` attributes exist in
+  `src/` or `templates/`. Dynamic widths hydrate via `data-progress` in CSSOM,
+  while the Admin `system` tab uses `.admin-split-grid` and `.table-col-nowrap`.
+
+### Workspace Shell and Client Interactivity
+
+- **Collapsible Sidebars (`templates/layout.php`):** Left curriculum navigation
+  includes `#sidebar-module-filter`. Right sticky TOC runs ScrollSpy
+  (`updateScrollSpy` and `centerElementInScrollBox`). `notes` and `flashcards`
+  links check `FeatureManager::isEnabledForCourse()`.
+- **Lazy Admin Partials:**
+  [templates/pages/admin.php](../templates/pages/admin.php) dispatches lazily to
+  seven partials under `templates/partials/admin/` (`tab_cohort.php`,
+  `tab_users.php`, `tab_qna.php`, `tab_docker.php`, `tab_courses.php`,
+  `tab_audit.php`, `tab_system.php`).
+- **Responsive Viewports:** `body { overflow-x: clip }` preserves right sidebar
+  `position: sticky`. Sidebars auto-collapse at `<= 1024px`, and grids stack
+  cleanly down to `375x812`.
+- **Vanilla JS (`public/assets/js/app.js`):**
+  - Loaded with `defer` on all pages including `login.php` (zero inline
+    `<script>` tags).
+  - Handles `syncThemeLogos`, `[data-demo-email]` quick-login, `data-progress`
+    hydration, `[data-bulk-select-all]`, `buildApiUrl()`, `postApiJson()`, and
+    `data-filter-table`.
+  - Manages `switchSlideEngine`, Base64 UTF-8 SQL (`TextDecoder` +
+    `Uint8Array`), `Ctrl+Enter` SQL, Savepoints, `pgbench`, PG18 Diag,
+    Readiness, and schema rendering.
