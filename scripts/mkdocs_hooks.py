@@ -284,11 +284,13 @@ def _resolve_target(
 
             # Historical pre-Diataxis snapshots (e.g., v2.0.0) overlay modern docs/index.md
             # whose links to newer root guides must fall back cleanly to overview.md/CHANGELOG.md.
+            # Never rewrite missing image assets to overview.md.
             if (
                 norm_src == "index.md"
                 and not (docs_dir / "01-tutorials").is_dir()
                 and not (docs_dir / doc_subpath).exists()
                 and doc_subpath not in available_root_docs
+                and not doc_subpath.lower().endswith((".png", ".svg", ".jpg", ".jpeg", ".webp", ".gif", ".ico"))
             ):
                 if doc_subpath.startswith("RELEASE_NOTES_") and "CHANGELOG.md" in available_root_docs:
                     return f"{prefix}CHANGELOG.md", False

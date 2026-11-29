@@ -231,11 +231,19 @@ See [docs/MOODLE_COMPARISON.md](MOODLE_COMPARISON.md) for the complete 12-domain
 
 | Action ID | Date / Time (UTC) | Issue / Branch | Status | Request, Ongoing Changes & Expected Results |
 | :--- | :--- | :--- | :---: | :--- |
-| _None._ | — | — | — | All tracked actions (`ACT-001`..`ACT-010`) have transitioned to `COMPLETED`. |
+| _None._ | — | — | — | All tracked actions (`ACT-001`..`ACT-011`) have transitioned to `COMPLETED`. |
 
 ---
 
 ## 2. Completed Actions (`COMPLETED`)
+
+### `ACT-011` — Overlay Dashboard Screenshot on `v2.0.0`, Guard Image Fallback & Add `rmtree` Retry (Issue `#61`)
+- **Timestamp (UTC)**: `2026-11-29T17:55:00Z`
+- **Status**: `COMPLETED`
+- **GitHub Issue / Branch**: Issue [`#61`](https://github.com/jmrenouard/lightpath-training-portal/issues/61) | Branch `fix/issue-61-v200-screenshot-and-rmtree-retry` -> `main`
+- **Request**: Remediate AQuA audit Insights #1, #3, and #4 (`v2.0.0` broken dashboard image fallback, transient `WinError 32` on `site_dist/`, and `diataxis_check.py` `internal/` skip).
+- **Changes**: Updated `FALLBACK_OVERLAY_FILES` and `_rmtree_with_retry()` in `scripts/build_versioned_docs.py`, guarded image extensions in `scripts/mkdocs_hooks.py`, added regression tests in `tests/test_mkdocs_publishing.py`, excluded `internal/` in `diataxis-docs/scripts/diataxis_check.py`, and recorded `RCA-005`.
+- **Result**: `test_diataxis_tools.py` `76/76`, `pytest` `27/27`, `run_tests.php` `745/745`, `test_coverage_audit.php` `211/211`, `build_versioned_docs.py` & `mkdocs build --strict` exit `0`.
 
 ### `ACT-010` — Enforce 80-Char Spaced Style, STE 80% Clarity, Browser Screenshots & Mermaid PNGs (Issue `#59`)
 - **Timestamp (UTC)**: `2026-11-29T17:42:00Z`

@@ -445,6 +445,7 @@ def test_mkdocs_hooks_diataxis_depth_links_and_historical_fallbacks(tmp_path: Pa
         "- [RCA](RCA_REGISTER.md)\n"
         "- [Sec](SECURITY.md)\n"
         "- [Changelog](../CHANGELOG.md)\n"
+        "![Dash](assets/screenshots/02-learner-dashboard.png)\n"
     )
     rewritten_v200 = hooks.rewrite_relative_links(
         portal_links,
@@ -462,6 +463,7 @@ def test_mkdocs_hooks_diataxis_depth_links_and_historical_fallbacks(tmp_path: Pa
     assert "- [RCA](overview.md)" in rewritten_v200
     assert "- [Sec](SECURITY.md)" in rewritten_v200
     assert "- [Changelog](CHANGELOG.md)" in rewritten_v200
+    assert "![Dash](assets/screenshots/02-learner-dashboard.png)" in rewritten_v200
 
     # Modern docs_dir: preserves quadrant links and resolves directory links to index.md
     modern_docs = tmp_path / "modern_docs"
@@ -736,6 +738,32 @@ def test_build_versioned_site_rejects_protected_or_ancestor_output_dirs(tmp_path
         assert sentinel.is_file()
 
 
+def test_build_versioned_docs_rmtree_with_retry_recovers_from_transient_lock(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Verify _rmtree_with_retry retries transient PermissionError before succeeding."""
+    builder = _load_script_module("build_versioned_docs", BUILD_SCRIPT_PATH)
+    target = tmp_path / "locked_dir"
+    target.mkdir()
+    (target / "file.txt").write_text("ok", encoding="utf-8")
+
+    real_rmtree = shutil.rmtree
+    calls = {"n": 0}
+
+    def flaky_rmtree(path: Path) -> None:
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise PermissionError("WinError 32 simulated lock")
+        real_rmtree(path)
+
+    monkeypatch.setattr(builder.shutil, "rmtree", flaky_rmtree)
+    monkeypatch.setattr(builder.time, "sleep", lambda _sec: None)
+    builder._rmtree_with_retry(target, attempts=5, delay=0.01)
+    assert calls["n"] == 3
+    assert not target.exists()
+
+
 def test_build_versioned_docs_render_htaccess_and_redirect_html() -> None:
     """Verify .htaccess rules (HTTPS 301, /latest/ & /dev/ 302, no Indexes, 404) and redirect HTML."""
     builder = _load_script_module("build_versioned_docs", BUILD_SCRIPT_PATH)
@@ -857,6 +885,24 @@ def test_build_versioned_docs_end_to_end_worktree_and_v200(tmp_path: Path) -> No
                         f"{html_file.relative_to(out_dir).as_posix()}: {raw_ref} -> {resolved}"
                     )
     assert not broken_assets, "Broken local references in built HTML:\n" + "\n".join(broken_assets[:20])
+
+    # Verify every <img> src in main/index.html and v2.0.0/index.html points to an image file
+    img_src_re = re.compile(r"""<img\b[^>]*?\bsrc\s*=\s*(["'])([^"']+)\1""", re.IGNORECASE)
+    image_exts = {".png", ".svg", ".jpg", ".jpeg", ".webp", ".gif", ".ico"}
+    for version_slug in ("main", "v2.0.0"):
+        index_html = out_dir / version_slug / "index.html"
+        html_body = index_html.read_text(encoding="utf-8", errors="ignore")
+        img_srcs = [m.group(2).strip() for m in img_src_re.finditer(html_body)]
+        assert img_srcs, f"Expected images in {version_slug}/index.html"
+        for raw_src in img_srcs:
+            if raw_src.startswith(EXTERNAL_PREFIXES):
+                continue
+            target = unquote(raw_src.split("#", 1)[0].split("?", 1)[0].strip())
+            resolved = (index_html.parent / target).resolve()
+            assert resolved.is_file() and resolved.suffix.lower() in image_exts, (
+                f"Invalid image target in {version_slug}/index.html: {raw_src!r} -> {resolved}"
+            )
+            assert resolved.stat().st_size > 0
 
     # Verify zero internal/ leaks and zero sensitive runtime/credential files in output bundle
     leaked_internal: list[str] = []
