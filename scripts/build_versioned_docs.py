@@ -12,6 +12,7 @@ import shutil
 import subprocess  # nosec B404
 import sys
 import tempfile
+import time
 import zipfile
 
 _SEMVER_TAG_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
@@ -31,6 +32,7 @@ FALLBACK_OVERLAY_FILES: tuple[str, ...] = (
     "docs/index.md",
     "docs/assets/logo.svg",
     "docs/assets/header-banner.svg",
+    "docs/assets/screenshots/02-learner-dashboard.png",
 )
 
 
@@ -317,6 +319,18 @@ def build_single_version(
     return version_output_dir
 
 
+def _rmtree_with_retry(path: Path, attempts: int = 5, delay: float = 0.3) -> None:
+    """Remove a directory tree with brief backoff to survive transient Windows file locks."""
+    for attempt in range(attempts):
+        try:
+            shutil.rmtree(path)
+            return
+        except PermissionError:
+            if attempt + 1 >= attempts:
+                raise
+            time.sleep(delay * (attempt + 1))
+
+
 def build_versioned_site(
     repo_root: Path,
     output_dir: Path,
@@ -360,7 +374,7 @@ def build_versioned_site(
         )
 
     if resolved_out.exists():
-        shutil.rmtree(resolved_out)
+        _rmtree_with_retry(resolved_out)
     resolved_out.mkdir(parents=True, exist_ok=True)
 
     if skip_tags:

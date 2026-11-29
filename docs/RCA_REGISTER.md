@@ -61,6 +61,14 @@
 
 ---
 
+### RCA-005 — Broken `<img>` Fallback on `v2.0.0/index.html` & `WinError 32` Lock (`Issue #61`)
+
+- **Date / Linked Action**: `2026-11-29` (`ACT-011` / Issue `#61`)
+- **Observed Symptom**: Live `https://lsm.lightpath.fr/v2.0.0/` rendered a broken image fallback targeting `overview/` and local `build_versioned_docs.py` failed with `WinError 32` on Dropbox-synced `site_dist/`.
+- **Applied Fix**: Added `docs/assets/screenshots/02-learner-dashboard.png` to `FALLBACK_OVERLAY_FILES`, skipped image extensions in the `index.md` historical fallback (`scripts/mkdocs_hooks.py`), added `_rmtree_with_retry()` (`scripts/build_versioned_docs.py`), and added regression tests in `tests/test_mkdocs_publishing.py`.
+
+---
+
 ## 2. Technical Dead-Ends & Abandoned Leads (`IMP`)
 
 ### IMP-001 — Pushing `.github/workflows/*.yml` Over HTTPS `gho_` OAuth Credentials
