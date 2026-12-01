@@ -19,3 +19,7 @@ public/assets/slides_cache
 *.log
 .playwright-mcp
 docs/internal
+site
+site_dist
+launches
+.pytest_cache

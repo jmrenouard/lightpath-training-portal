@@ -1,0 +1,46 @@
+name: Docker Hub Publish
+on:
+  release: {types: [published]}
+  push: {tags: ['v*']}
+  workflow_dispatch:
+    inputs:
+      sync_overview_only: {description: "Sync DOCKERHUB.md only", required: false, default: false, type: boolean}
+permissions: {contents: read}
+concurrency: {group: "docker-publish-${{ github.ref }}", cancel-in-progress: false}
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - env: {DOCKERHUB_USERNAME: "${{ secrets.DOCKERHUB_USERNAME }}", DOCKERHUB_TOKEN: "${{ secrets.DOCKERHUB_TOKEN }}"}
+        run: test -n "$DOCKERHUB_USERNAME" && test -n "$DOCKERHUB_TOKEN"
+      - id: meta
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          [[ "${GITHUB_REF_NAME}" == v* ]] || VER="$(php -r "echo (require 'config/app.php')['version'];")"
+          REPO="jmrenouard/lightpath-training-portal"
+          TAGS="${REPO}:${VER},${REPO}:v${VER}"
+          [[ "${VER}" != *-* ]] && TAGS="${REPO}:latest,${TAGS}"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
+      - {uses: docker/setup-qemu-action@v3, if: "${{ !inputs.sync_overview_only }}"}
+      - {uses: docker/setup-buildx-action@v3, if: "${{ !inputs.sync_overview_only }}"}
+      - {uses: docker/login-action@v3, if: "${{ !inputs.sync_overview_only }}", with: {username: "${{ secrets.DOCKERHUB_USERNAME }}", password: "${{ secrets.DOCKERHUB_TOKEN }}"}}
+      - uses: docker/build-push-action@v6
+        if: ${{ !inputs.sync_overview_only }}
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - {uses: actions/setup-python@v5, with: {python-version: "3.12"}}
+      - name: Sync DOCKERHUB.md overview
+        env: {DOCKERHUB_USERNAME: "${{ secrets.DOCKERHUB_USERNAME }}", DOCKERHUB_TOKEN: "${{ secrets.DOCKERHUB_TOKEN }}"}
+        run: |
+          if [ -f DOCKERHUB.md ]; then
+            python3 scripts/sync_dockerhub_overview.py --repo jmrenouard/lightpath-training-portal --overview DOCKERHUB.md --create-if-missing
+          fi

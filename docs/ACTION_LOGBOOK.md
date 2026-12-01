@@ -231,11 +231,17 @@ See [docs/MOODLE_COMPARISON.md](MOODLE_COMPARISON.md) for the complete 12-domain
 
 | Action ID | Date / Time (UTC) | Issue / Branch | Status | Request, Ongoing Changes & Expected Results |
 | :--- | :--- | :--- | :---: | :--- |
-| _None._ | — | — | — | All tracked actions (`ACT-001`..`ACT-011`) have transitioned to `COMPLETED`. |
+| _None._ | — | — | — | All tracked actions (`ACT-001`..`ACT-012`) have transitioned to `COMPLETED`. |
 
 ---
 
 ## 2. Completed Actions (`COMPLETED`)
+
+### `ACT-012` — Docker Hub Publishing Workflow, Sync CLI & OCI Labels (Issue `#63`)
+- **Timestamp (UTC)**: `2026-12-01T22:25:00Z` | **Status**: `COMPLETED`
+- **Issue / Branch**: [`#63`](https://github.com/jmrenouard/lightpath-training-portal/issues/63) | `feat/issue-63-dockerhub-publish-overview` -> `main`
+- **Changes**: Added `scripts/sync_dockerhub_overview.py`, `.github/workflows/docker-publish.yml`, `tests/test_dockerhub_publishing.py`; updated `Dockerfile` OCI labels, `.dockerignore`, `README.md`.
+- **Result**: `pytest` `29/29`, `run_tests.php` `745/745`, `test_coverage_audit.php` `211/211`, `test_functional_http.php` `405/405`, `B1..B5` `344/344`.
 
 ### `ACT-011` — Overlay Dashboard Screenshot on `v2.0.0`, Guard Image Fallback & Add `rmtree` Retry (Issue `#61`)
 - **Timestamp (UTC)**: `2026-11-29T17:55:00Z`
