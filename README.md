@@ -1,6 +1,6 @@
 # LightPath Training Portal — Technical Gateway
 
-[![CI](https://github.com/jmrenouard/lightpath-training-portal/actions/workflows/ci.yml/badge.svg)](https://github.com/jmrenouard/lightpath-training-portal/actions/workflows/ci.yml) [![Docs CI](https://github.com/jmrenouard/lightpath-training-portal/actions/workflows/docs-ci.yml/badge.svg)](https://github.com/jmrenouard/lightpath-training-portal/actions/workflows/docs-ci.yml) · [**Documentation Portal (`https://lsm.lightpath.fr/`)**](https://lsm.lightpath.fr/)
+[![CI](https://github.com/jmrenouard/lightpath-training-portal/actions/workflows/ci.yml/badge.svg)](https://github.com/jmrenouard/lightpath-training-portal/actions/workflows/ci.yml) [![Docs CI](https://github.com/jmrenouard/lightpath-training-portal/actions/workflows/docs-ci.yml/badge.svg)](https://github.com/jmrenouard/lightpath-training-portal/actions/workflows/docs-ci.yml) [![Docker Hub](https://img.shields.io/docker/v/jmrenouard/lightpath-training-portal?label=Docker%20Hub&sort=semver)](https://hub.docker.com/r/jmrenouard/lightpath-training-portal) · [**Documentation Portal (`https://lsm.lightpath.fr/`)**](https://lsm.lightpath.fr/)
 
 > **Organization:** LightPath SARL (`https://www.lightpath.fr` | `contact@lightpath.fr`)  
 > **Lead Instructor & Author:** Jean-Marie Renouard (Database & DataOps Expert, Co-developer of MySQLTuner)  
@@ -72,6 +72,7 @@ Full architectural analysis, YAGNI anti-goals, and acceptance criteria live in [
 Build and launch the non-root PHP `8.3` CLI container on `http://localhost:8080` with persistent storage and the bundled [examples/demo-course/](examples/demo-course/) pack:
 
 ```bash
+docker pull jmrenouard/lightpath-training-portal:latest   # or build locally via Compose
 cp .env.example .env   # optional: customize environment variables
 docker compose up -d
 ```
