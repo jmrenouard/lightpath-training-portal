@@ -231,11 +231,15 @@ See [docs/MOODLE_COMPARISON.md](MOODLE_COMPARISON.md) for the complete 12-domain
 
 | Action ID | Date / Time (UTC) | Issue / Branch | Status | Request, Ongoing Changes & Expected Results |
 | :--- | :--- | :--- | :---: | :--- |
-| _None._ | — | — | — | All tracked actions (`ACT-001`..`ACT-012`) have transitioned to `COMPLETED`. |
+| _None._ | — | — | — | All tracked actions (`ACT-001`..`ACT-013`) have transitioned to `COMPLETED`. |
 
 ---
 
 ## 2. Completed Actions (`COMPLETED`)
+
+### `ACT-013` — Complete `DOCKERHUB.md` & Tests (`#65`)
+- **Timestamp**: `2026-12-01T22:34Z` | **Status**: `COMPLETED` | **Branch**: `docs/issue-65-complete-dockerhub-overview`
+- **Changes / Result**: Added `DOCKERHUB.md` (`10,487B`) + overview tests; `pytest` `30/30`, `run_tests.php` `745/745`, `test_coverage_audit.php` `211/211`, `mkdocs` exit `0`.
 
 ### `ACT-012` — Docker Hub Publishing Workflow, Sync CLI & OCI Labels (Issue `#63`)
 - **Timestamp (UTC)**: `2026-12-01T22:25:00Z` | **Status**: `COMPLETED`
