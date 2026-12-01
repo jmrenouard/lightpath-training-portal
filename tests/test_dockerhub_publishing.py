@@ -62,3 +62,20 @@ def test_workflow_dockerfile_and_dockerignore() -> None:
 
     ignore_lines = {line.strip() for line in (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()}
     assert {"site", "site_dist", "launches", ".pytest_cache"}.issubset(ignore_lines)
+
+
+def test_dockerhub_overview_and_dry_run() -> None:
+    """Verify DOCKERHUB.md completeness, zero CDNs/secrets, and --dry-run exit 0."""
+    doc = ROOT / "DOCKERHUB.md"; txt = doc.read_text(encoding="utf-8")
+    assert 8000 <= len(txt.encode("utf-8")) <= 25000
+    assert all(k in txt for k in (
+        "LightPath Academy v2.0.0", "LP-LMS-QUALIOPI-2026", "php:8.3-cli-alpine3.21", "linux/amd64", "linux/arm64",
+        "https://lsm.lightpath.fr/", "https://github.com/jmrenouard/lightpath-training-portal", "https://www.lightpath.fr",
+        *(f"LMS_{k}" for k in ("STORAGE_DRIVER", "DATA_DIR", "PDO_DSN", "PDO_USER", "PDO_PASS", "PORT", "CERT_HMAC_SECRET", "INIT_ADMIN_PASSWORD", "INIT_TRAINER_PASSWORD", "INIT_STUDENT_PASSWORD", "COURSE_ROOT", "PGSCRIPTS_ROOT", "DOCKER_FORCE_SIMULATED", "WSL_DISTRO")),
+        "APP_SECRET", "self_registration", "demo_quick_login", "docker_labs", "chaos_engineering", "gamification",
+        "qna_forum", "personal_notes", "flashcards_srs", "scorm_export", "cold_satisfaction_j60", "full_enterprise",
+        "classroom_workshop", "exam_lockdown", "static_hosting_nodocker", "initial_admin_credentials.txt", "bin/lab-runner.php", "bin/sync-course.php",
+    ))
+    assert not any(c in txt.lower() for c in ("https://cdn.", "http://cdn.", "fonts.googleapis", "fonts.gstatic", "unpkg.com", "jsdelivr.net", "cdnjs.cloudflare.com", "dckr_pat_", "ghp_", "begin private key"))
+    res = subprocess.run([sys.executable, str(SYNC_SCRIPT), "--dry-run", "--overview", str(doc)], cwd=str(ROOT), capture_output=True, text=True, check=False)
+    assert res.returncode == 0 and "Dry run OK:" in res.stdout
