@@ -177,10 +177,22 @@ jobs:
 
       - name: Run live HTTPS smoke checks on lsm.lightpath.fr
         run: |
-          if getent hosts lsm.lightpath.fr >/dev/null 2>&1; then
-            curl -fsSL https://lsm.lightpath.fr/versions.json | grep -q '"version"'
-            curl -fsSLI https://lsm.lightpath.fr/latest/
-            curl -fsSLI https://lsm.lightpath.fr/main/
-          else
-            echo "::warning::SFTP deployment succeeded; configure lsm.lightpath.fr DNS/vhost in IONOS to enable live HTTPS checks."
+          set -euo pipefail
+          versions_json=$(curl -fsSL --connect-timeout 10 --max-time 30 --retry 3 --retry-delay 5 https://lsm.lightpath.fr/versions.json)
+          grep -q '"version"' <<<"$versions_json"
+          for url in \
+            https://lsm.lightpath.fr/ \
+            https://lsm.lightpath.fr/latest/; do
+            status_code=$(curl -sS --connect-timeout 10 --max-time 30 --retry 3 --retry-delay 5 -o /dev/null -w '%{http_code}' "$url")
+            if [ "$status_code" != "200" ] && [ "$status_code" != "302" ]; then
+              echo "Live HTTPS check failed for $url: expected HTTP 200 or 302, got $status_code" >&2
+              exit 1
+            fi
+            curl -fsSLI --connect-timeout 10 --max-time 30 --retry 3 --retry-delay 5 "$url" >/dev/null
+          done
+          main_code=$(curl -sS --connect-timeout 10 --max-time 30 --retry 3 --retry-delay 5 -o /dev/null -w '%{http_code}' https://lsm.lightpath.fr/main/)
+          if [ "$main_code" != "200" ]; then
+            echo "Live HTTPS check failed for https://lsm.lightpath.fr/main/: expected HTTP 200, got $main_code" >&2
+            exit 1
           fi
+          curl -fsSLI --connect-timeout 10 --max-time 30 --retry 3 --retry-delay 5 https://lsm.lightpath.fr/main/ >/dev/null
