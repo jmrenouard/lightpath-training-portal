@@ -85,25 +85,32 @@
 
 ### APP-001 — Immutable `v2.0.0` Git Tag Overlay & Historical Quadrant Fallback Routing (`scripts/build_versioned_docs.py` & `scripts/mkdocs_hooks.py`)
 
+- **Status**: Active — Verified Required (`2026-12-07`)
 - **Target Scope**: [`scripts/build_versioned_docs.py`](../scripts/build_versioned_docs.py), [`scripts/mkdocs_hooks.py`](../scripts/mkdocs_hooks.py), [`mkdocs.yml`](../mkdocs.yml).
 - **Nature of the Approximation**:
-  - The immutable `v2.0.0` release tag predates `mkdocs.yml`, [`docs/index.md`](index.md), the four Diátaxis quadrant directories (`01-tutorials/`..`04-explanation/`), [`docs/MOODLE_COMPARISON.md`](MOODLE_COMPARISON.md), [`docs/ACTION_LOGBOOK.md`](ACTION_LOGBOOK.md), and [`docs/RCA_REGISTER.md`](RCA_REGISTER.md). Instead of mutating the `v2.0.0` Git tag, [`scripts/build_versioned_docs.py`](../scripts/build_versioned_docs.py) unpacks `v2.0.0` via `git archive` and overlays current [`mkdocs.yml`](../mkdocs.yml), [`scripts/mkdocs_hooks.py`](../scripts/mkdocs_hooks.py), `docs/stylesheets/extra.css`, `docs/javascripts/katex.js`, and fallback portal assets (`docs/index.md`, `docs/assets/*.svg`). [`scripts/mkdocs_hooks.py`](../scripts/mkdocs_hooks.py) prunes missing `nav:` entries and routes missing quadrant links via `QUADRANT_HISTORICAL_FALLBACKS` (`01-tutorials` -> `COURSE_PACK_GUIDE.md`, `02-how-to-guides` -> `DEPLOYMENT_AND_OPERATIONS.md`, `03-reference` -> `API_REFERENCE.md`, `04-explanation` -> `ARCHITECTURE.md`) and missing root portal guides to `overview.md` (`CHANGELOG.md` for `RELEASE_NOTES_*`).
+  - The immutable `v2.0.0` release tag predates `mkdocs.yml`, [`docs/index.md`](index.md), the four Diátaxis quadrant directories (`01-tutorials/`..`04-explanation/`), [`docs/MOODLE_COMPARISON.md`](MOODLE_COMPARISON.md), [`docs/ACTION_LOGBOOK.md`](ACTION_LOGBOOK.md), and [`docs/RCA_REGISTER.md`](RCA_REGISTER.md). Instead of mutating the `v2.0.0` Git tag, [`scripts/build_versioned_docs.py`](../scripts/build_versioned_docs.py) unpacks `v2.0.0` via `git archive` and overlays current [`mkdocs.yml`](../mkdocs.yml), [`scripts/mkdocs_hooks.py`](../scripts/mkdocs_hooks.py), `docs/stylesheets/extra.css`, `docs/javascripts/katex.js`, and fallback portal assets (`docs/index.md`, `docs/assets/*.svg`, `docs/assets/screenshots/02-learner-dashboard.png`). [`scripts/mkdocs_hooks.py`](../scripts/mkdocs_hooks.py) prunes missing `nav:` entries and routes missing quadrant links via `QUADRANT_HISTORICAL_FALLBACKS` (`01-tutorials` -> `COURSE_PACK_GUIDE.md`, `02-how-to-guides` -> `DEPLOYMENT_AND_OPERATIONS.md`, `03-reference` -> `API_REFERENCE.md`, `04-explanation` -> `ARCHITECTURE.md`) and missing root portal guides to `overview.md` (`CHANGELOG.md` for `RELEASE_NOTES_*`).
+- **Verification (`2026-12-07`)**:
+  - `git tag --list` returns `v2.0.0` only; no post-Issue `#49` release tags exist, and `v2.0.0` remains the active `latest` release.
+  - Fallback routing in [`scripts/mkdocs_hooks.py`](../scripts/mkdocs_hooks.py) (`QUADRANT_HISTORICAL_FALLBACKS`, `VIRTUAL_DOCS`, and the `index.md` root guide fallback) and `FALLBACK_OVERLAY_FILES` in [`scripts/build_versioned_docs.py`](../scripts/build_versioned_docs.py) are already strictly scoped to pre-Diátaxis snapshots where target quadrant directories or files are absent.
+  - Legacy `v2.0.0` overlay and fallback support remains required until `v2.0.0` is superseded and retired.
 - **Justification & Impact**:
   - Preserves cryptographic immutability of `v2.0.0` while publishing a unified `mike` version switcher (`versions.json` covering `latest` -> `v2.0.0`, `dev` -> `main`, and future `v*` tags) under `mkdocs build --strict`.
 - **Removal Condition**:
-  - Releases tagged after Issue `#49` ship native `mkdocs.yml` and complete 4-quadrant Diátaxis trees, restricting fallback routing solely to legacy `v2.0.0`.
+  - Releases tagged after Issue `#49` ship native `mkdocs.yml` and complete 4-quadrant Diátaxis trees, restricting fallback routing solely to legacy `v2.0.0` until `v2.0.0` is superseded and retired.
 
 ---
 
 ### APP-002 — Smart DNS-Guarded HTTPS Smoke Verification in `.github/workflows/docs-publish.yml`
 
+- **Status**: Resolved / Retired (`2026-12-07`)
 - **Target Scope**: [`.github/workflows/docs-publish.yml`](../.github/workflows/docs-publish.yml) (`deploy-ionos` job).
 - **Nature of the Approximation**:
-  - After `wlixcc/SFTP-Deploy-Action` uploads the multi-version `site_dist/` bundle and `.htaccess` to IONOS (`IONOS_REMOTE_PATH = lsm.lightpath.fr`), the post-deploy verification step tests `getent hosts lsm.lightpath.fr` before running `curl` checks against `https://lsm.lightpath.fr`. If DNS does not yet resolve, the step logs a `::warning::` annotation instructing operators to configure the `lsm.lightpath.fr` DNS record and IONOS vhost instead of failing the SFTP upload job.
+  - Historically, after `wlixcc/SFTP-Deploy-Action` uploaded `site_dist/` and `.htaccess` to IONOS (`IONOS_REMOTE_PATH = lsm.lightpath.fr`), the post-deploy verification step tested `getent hosts lsm.lightpath.fr` before running `curl` checks against `https://lsm.lightpath.fr` and logged a `::warning::` annotation instead of failing when DNS did not resolve.
 - **Justification & Impact**:
-  - Enables reliable automated SFTP deployment to IONOS as soon as updates merge to `main` or cut a release tag, while keeping strict HTTPS smoke checks active whenever DNS resolves `lsm.lightpath.fr`.
-- **Removal Condition**:
-  - Once `lsm.lightpath.fr` DNS resolution and IONOS virtual-host TLS binding are verified active in production, remove the DNS skip branch so HTTPS `200`/`302` checks are mandatory on every publish run.
+  - Enabled automated SFTP deployment to IONOS while DNS and vhost provisioning were pending (`RCA-002`, `RCA-003`).
+- **Resolution (`2026-12-07`)**:
+  - Removed the `getent hosts lsm.lightpath.fr` DNS-skip branch and `::warning::` fallback from [`.github/workflows/docs-publish.yml`](../.github/workflows/docs-publish.yml), enforcing mandatory live `200`/`302` HTTPS smoke checks across `https://lsm.lightpath.fr/` (`versions.json`, `/latest/`, `/main/`) and completing `IDEA-001`.
+  - Aligned [`error-and-alert-matrix.md`](03-reference/troubleshooting-codes/error-and-alert-matrix.md) (`DOCS-HTTPS-01`) and [`adr-002-versioned-diataxis-mkdocs-publishing.md`](04-explanation/design-decisions/adr-002-versioned-diataxis-mkdocs-publishing.md).
 
 ---
 
@@ -120,7 +127,7 @@ All 20 strategic LMS capabilities benchmarked against Moodle `4.5 LTS` / `5.0` (
 
 Additional documentation-portal follow-ups linked to Issue `#49`:
 
-| ID | Target Release | Priority | Title | Target Area | Description & Expected Value |
-| :--- | :---: | :---: | :--- | :--- | :--- |
-| **IDEA-001** | `v2.1` | High | **Enforce Unconditional Live HTTPS Smoke Checks on `lsm.lightpath.fr`** | [`.github/workflows/docs-publish.yml`](../.github/workflows/docs-publish.yml) | Retire `APP-002` DNS-skip fallback once IONOS `lsm.lightpath.fr` DNS and TLS vhost binding are verified active in production. |
-| **IDEA-002** | `v2.1` | Medium | **Bilingual French Diátaxis Documentation Mirror (`01-tutoriels/`..`04-explications/`)** | `docs/` & [`mkdocs.yml`](../mkdocs.yml) | Pair with `FEAT-01` (`FR`/`EN` i18n) to expose an ASD-STF100-verified French documentation mirror alongside the English portal. |
+| ID | Target Release | Priority | Status | Title | Target Area | Description & Expected Value |
+| :--- | :---: | :---: | :---: | :--- | :--- | :--- |
+| **IDEA-001** | `v2.1` | High | Completed (`2026-12-07`) | **Enforce Unconditional Live HTTPS Smoke Checks on `lsm.lightpath.fr`** | [`.github/workflows/docs-publish.yml`](../.github/workflows/docs-publish.yml) | Retired `APP-002` DNS-skip fallback in `.github/workflows/docs-publish.yml` and enforced mandatory `200`/`302` HTTPS smoke checks across `/`, `versions.json`, `/latest/`, and `/main/`. |
+| **IDEA-002** | `v2.1` | Medium | Planned | **Bilingual French Diátaxis Documentation Mirror (`01-tutoriels/`..`04-explications/`)** | `docs/` & [`mkdocs.yml`](../mkdocs.yml) | Pair with `FEAT-01` (`FR`/`EN` i18n) to expose an ASD-STF100-verified French documentation mirror alongside the English portal. |

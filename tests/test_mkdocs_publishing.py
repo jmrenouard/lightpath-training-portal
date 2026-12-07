@@ -1073,6 +1073,30 @@ def test_docs_publish_workflow_security_and_ionos_contract() -> None:
     assert ".htaccess" in deploy_run_script
     assert "versions.json" in deploy_run_script
     assert "https://lsm.lightpath.fr" in deploy_run_script
+    assert "getent hosts" not in deploy_run_script
+    assert "::warning::" not in deploy_run_script
+    assert "set -euo pipefail" in deploy_run_script
+    assert "https://lsm.lightpath.fr/versions.json" in deploy_run_script
+    assert "grep -q" in deploy_run_script
+    assert "https://lsm.lightpath.fr/" in deploy_run_script
+    assert "https://lsm.lightpath.fr/latest/" in deploy_run_script
+    assert "https://lsm.lightpath.fr/main/" in deploy_run_script
+    assert "200" in deploy_run_script
+    assert "302" in deploy_run_script
+    assert "curl -fsSLI" in deploy_run_script
+
+    smoke_steps = [
+        s for s in deploy_steps if s.get("name") == "Run live HTTPS smoke checks on lsm.lightpath.fr"
+    ]
+    assert len(smoke_steps) == 1
+    smoke_run = str(smoke_steps[0].get("run", ""))
+    assert "https://lsm.lightpath.fr/versions.json" in smoke_run
+    assert "grep -q" in smoke_run
+    assert "https://lsm.lightpath.fr/" in smoke_run
+    assert "https://lsm.lightpath.fr/latest/" in smoke_run
+    assert "https://lsm.lightpath.fr/main/" in smoke_run
+    assert '"200"' in smoke_run and '"302"' in smoke_run
+    assert '"$main_code" != "200"' in smoke_run
 
     for unsafe_pattern in (
         "chmod 777",

@@ -102,9 +102,10 @@ pipeline:
 - Adding files to `docs/` requires updating the explicit `nav:` list in
   `mkdocs.yml`, though `prune_nav_for_existing_files()` handles older tags
   safely.
-- Live HTTPS smoke checks in `docs-publish.yml` depend on `lsm.lightpath.fr`
-  DNS and IONOS vhost binding. Until DNS resolves, the workflow emits a warning
-  while still verifying SFTP upload.
+- Live HTTPS smoke checks in `docs-publish.yml` unconditionally verify
+  `200`/`302` responses on `https://lsm.lightpath.fr/` (`versions.json`,
+  `/latest/`, `/main/`) and fail the deploy job on DNS, TLS, or routing
+  errors.
 
 ## Related Reference and Procedures
 

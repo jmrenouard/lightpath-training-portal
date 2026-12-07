@@ -231,11 +231,18 @@ See [docs/MOODLE_COMPARISON.md](MOODLE_COMPARISON.md) for the complete 12-domain
 
 | Action ID | Date / Time (UTC) | Issue / Branch | Status | Request, Ongoing Changes & Expected Results |
 | :--- | :--- | :--- | :---: | :--- |
-| _None._ | — | — | — | All tracked actions (`ACT-001`..`ACT-013`) have transitioned to `COMPLETED`. |
+| _None._ | — | — | — | All tracked actions (`ACT-001`..`ACT-014`) have transitioned to `COMPLETED`. |
 
 ---
 
 ## 2. Completed Actions (`COMPLETED`)
+
+### `ACT-014` — Retire `APP-002` DNS-Skip Fallback & Verify `APP-001` (Issue `#67`)
+- **Timestamp (UTC)**: `2026-12-07T19:35:13Z` | **Status**: `COMPLETED`
+- **Issue / Branch**: [`#67`](https://github.com/jmrenouard/lightpath-training-portal/issues/67) | `fix/issue-67-retire-app-002-https-smoke` -> `main`
+- **Request**: Run `/ponytail-debt` ledger check (`0` shortcut markers) and remediate eligible documented approximation `APP-002` (`IDEA-001`) while verifying `APP-001`.
+- **Changes**: Removed `getent hosts` / `::warning::` DNS-skip fallback in `.github/workflows/docs-publish.yml` to enforce live `200`/`302` HTTPS smoke checks; added regression assertions in `tests/test_mkdocs_publishing.py`; updated `docs/RCA_REGISTER.md` (`APP-001` verified required, `APP-002` retired, `IDEA-001` completed), `docs/03-reference/troubleshooting-codes/error-and-alert-matrix.md` (`DOCS-HTTPS-01`), `docs/04-explanation/design-decisions/adr-002-versioned-diataxis-mkdocs-publishing.md`, and `docs/ACTION_LOGBOOK.md`.
+- **Result**: `run_tests.php` `745/745`, `test_coverage_audit.php` `211/211` (`100.0%`, `AUDIT PASSED`), `pytest` `30/30`, `mkdocs build --strict` exit `0`, `ste_check.py` `0` errors.
 
 ### `ACT-013` — Complete `DOCKERHUB.md` & Tests (`#65`)
 - **Timestamp**: `2026-12-01T22:34Z` | **Status**: `COMPLETED` | **Branch**: `docs/issue-65-complete-dockerhub-overview`
