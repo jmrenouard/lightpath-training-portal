@@ -28,6 +28,10 @@ ALWAYS_OVERLAY_FILES: tuple[str, ...] = (
     "docs/javascripts/katex.js",
 )
 
+ALWAYS_OVERLAY_DIRS: tuple[str, ...] = (
+    "docs/vendor/katex",
+)
+
 FALLBACK_OVERLAY_FILES: tuple[str, ...] = (
     "docs/index.md",
     "docs/assets/logo.svg",
@@ -197,7 +201,12 @@ def _safe_extract_zip(archive_path: Path, dest_dir: Path) -> None:
 
 
 def _overlay_repo_files(repo_root: Path, snapshot_dir: Path) -> None:
-    """Overlay current MkDocs config, hooks, theme assets, and missing fallback files."""
+    """Overlay current MkDocs config, hooks, theme assets, vendor bundles, and missing fallback files."""
+    for rel_dir in ALWAYS_OVERLAY_DIRS:
+        src_dir = repo_root / rel_dir
+        if src_dir.is_dir():
+            shutil.copytree(src_dir, snapshot_dir / rel_dir, dirs_exist_ok=True)
+
     for rel_path in ALWAYS_OVERLAY_FILES:
         src = repo_root / rel_path
         if src.is_file():

@@ -72,9 +72,10 @@ Full architectural analysis, YAGNI anti-goals, and acceptance criteria live in [
 Build and launch the non-root PHP `8.3` CLI container on `http://localhost:8080` with persistent storage and the bundled [examples/demo-course/](examples/demo-course/) pack:
 
 ```bash
-docker pull jmrenouard/lightpath-training-portal:latest   # or build locally via Compose
+git clone https://github.com/jmrenouard/lightpath-training-portal.git
+cd lightpath-training-portal
 cp .env.example .env   # optional: customize environment variables
-docker compose up -d
+docker compose up -d --build
 ```
 
 Docker Compose defaults `LMS_DOCKER_FORCE_SIMULATED=1` and mounts the named volume `lms_data` at `/app/storage/data`.
@@ -236,9 +237,9 @@ git config core.hooksPath .githooks
 | [PROJECT-CONTEXT.md](PROJECT-CONTEXT.md) | Developer/agent onboarding baseline, storage & environment contracts, baseline test guardrails, 9-step GitHub workflow |
 | [SECURITY.md](SECURITY.md) | Vulnerability disclosure policy (`contact@lightpath.fr`), 48h SLA, supported versions |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Contribution guidelines, PHP `>= 8.3` zero-dependency rules, strict CSP, English comment policy, PR checklist |
-| [CHANGELOG.md](CHANGELOG.md) | Release notes following Keep a Changelog (`2.0.0`) |
+| [CHANGELOG.md](CHANGELOG.md) | Release notes following Keep a Changelog (`2.1.0`) |
 | [docs/MOODLE_COMPARISON.md](docs/MOODLE_COMPARISON.md) | Strategic 12-domain architectural & feature benchmark vs. Moodle `4.5 LTS` / `5.0`, canonical `FEAT-01`..`FEAT-20` gap analysis, and YAGNI anti-goals |
-| [docs/ACTION_LOGBOOK.md](docs/ACTION_LOGBOOK.md) | Engineering Action Logbook (`ACT-001`..`ACT-005`), Phase 1–8 execution dashboard, and prioritized Moodle-gap backlog (`FEAT-01`..`FEAT-20`) |
+| [docs/ACTION_LOGBOOK.md](docs/ACTION_LOGBOOK.md) | Engineering Action Logbook (`ACT-*` entries), Phase 1–8 execution dashboard, and prioritized Moodle-gap backlog (`FEAT-01`..`FEAT-20`) |
 | [docs/RCA_REGISTER.md](docs/RCA_REGISTER.md) | Living English Root Cause Analysis (`RCA`), technical dead-ends (`IMP`), approximations (`APP`), and roadmap (`IDEA`) ledger |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Mermaid topology, `src/Http/*` controllers & admin partials, dual `JsonStorage`/`PdoStorage` concurrency, caching, strict zero-inline-style UI |
 | [docs/SECURITY.md](docs/SECURITY.md) | Threat model, `style-src 'self'` CSP + standalone doc CSP, `verifySameOriginRequest()`, `isUserActive()`, SHA-256 tamper-evident audit hash chain, SQL sandbox |
@@ -249,7 +250,7 @@ git config core.hooksPath .githooks
 | [docs/DEPLOYMENT_AND_OPERATIONS.md](docs/DEPLOYMENT_AND_OPERATIONS.md) | Production/workshop runbook: PHP 8.3+ extensions, Nginx/Apache strict CSP compatibility, `JsonStorage` vs `PdoStorage`, cron reaper/heal, audit verification, backup/restore |
 | [docs/DEVELOPER_AND_TESTING_GUIDE.md](docs/DEVELOPER_AND_TESTING_GUIDE.md) | Developer onboarding (`src/Http/*`, `templates/partials/admin/*`), zero-inline-style/strict-English standards, 6-tier PHP & Playwright test pyramid |
 | [docs/QUALITY_AUDIT_PONYTAIL.md](docs/QUALITY_AUDIT_PONYTAIL.md) | Deep 7-axis `/ponytail-audit` & `/dev-team` findings, remediation roadmap, Issue `#39` sign-off ledger, and Issue `#41` Iteration A baseline |
-| [docs/internal/REGISTRE_RCA.md](docs/internal/REGISTRE_RCA.md) | Internal engineering Root Cause Analysis ledger (`RCA-LMS-01`..`RCA-LMS-41`) |
+| [docs/internal/REGISTRE_RCA.md](docs/internal/REGISTRE_RCA.md) | Internal engineering Root Cause Analysis ledger (`RCA-LMS-*` entries) |
 | [docs/internal/JOURNAL_DE_BORD.md](docs/internal/JOURNAL_DE_BORD.md) | Internal engineering changelog and test verification ledger |
 
 ---

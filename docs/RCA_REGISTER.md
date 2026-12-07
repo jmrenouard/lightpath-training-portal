@@ -114,6 +114,19 @@
 
 ---
 
+### APP-003 — Runtime unpkg Mermaid CDN Bundle in Material for MkDocs (`mkdocs-material`)
+
+- **Status**: Active (`2026-12-07`)
+- **Target Scope**: [`mkdocs.yml`](../mkdocs.yml), built Material for MkDocs JS bundle.
+- **Nature of the Approximation**:
+  - While Google Fonts (`theme.font: false`) and KaTeX (`docs/vendor/katex/`) are now fully self-hosted, Material for MkDocs still loads Mermaid dynamically from the unpkg Mermaid CDN (`mermaid@11`) at runtime when a documentation page contains a `mermaid` fence.
+- **Justification & Impact**:
+  - Preserves built-in Material Mermaid rendering with zero custom theme overrides; static PNG diagrams rendered in `docs/assets/diagrams/` remain available on disk as an offline visual fallback.
+- **Removal Condition**:
+  - Vendor the Mermaid browser bundle locally under `docs/vendor/mermaid/` and configure Material's Mermaid loader or a local initialization script to load it without external network requests.
+
+---
+
 ## 4. Unimplemented Ideas & Future Roadmap (`IDEA`)
 
 All 20 strategic LMS capabilities benchmarked against Moodle `4.5 LTS` / `5.0` (`FEAT-01` through `FEAT-20`) are tracked with full acceptance criteria in [`ACTION_LOGBOOK.md`](ACTION_LOGBOOK.md) and analyzed in [`MOODLE_COMPARISON.md`](MOODLE_COMPARISON.md):

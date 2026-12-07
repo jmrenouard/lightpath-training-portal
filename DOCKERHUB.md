@@ -15,7 +15,7 @@
 [lic]: https://github.com/jmrenouard/lightpath-training-portal/blob/main/LICENSE
 [ci]: https://github.com/jmrenouard/lightpath-training-portal/actions/workflows/ci.yml
 
-**LightPath Academy v2.0.0** (`LP-LMS-QUALIOPI-2026`) is a zero-dependency PHP `>= 8.3` LMS for technical certifications, isolated PG18 Docker labs, and Qualiopi / OPCO compliance.
+**LightPath Academy v2.1.0** (`LP-LMS-QUALIOPI-2026`) is a zero-dependency PHP `>= 8.3` LMS for technical certifications, isolated PG18 Docker labs, and Qualiopi / OPCO compliance.
 
 ## Overview & Key Capabilities
 
@@ -30,7 +30,7 @@
 
 |Spec|Value|
 |-|-|
-|Tags|`latest`, `2.0.0`, `v2.0.0`|
+|Tags|`latest`, `2.1.0`, `v2.1.0`|
 |Base / Arch|`php:8.3-cli-alpine3.21` (`linux/amd64`, `linux/arm64`)|
 |User / Workdir / Port|`lms` (non-root) / `/app` / `8080`|
 |Command|`php -S 0.0.0.0:8080 -t public`|

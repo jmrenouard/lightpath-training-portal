@@ -69,7 +69,7 @@ def test_dockerhub_overview_and_dry_run() -> None:
     doc = ROOT / "DOCKERHUB.md"; txt = doc.read_text(encoding="utf-8")
     assert 8000 <= len(txt.encode("utf-8")) <= 25000
     assert all(k in txt for k in (
-        "LightPath Academy v2.0.0", "LP-LMS-QUALIOPI-2026", "php:8.3-cli-alpine3.21", "linux/amd64", "linux/arm64",
+        "LightPath Academy v2.1.0", "LP-LMS-QUALIOPI-2026", "php:8.3-cli-alpine3.21", "linux/amd64", "linux/arm64",
         "https://lsm.lightpath.fr/", "https://github.com/jmrenouard/lightpath-training-portal", "https://www.lightpath.fr",
         *(f"LMS_{k}" for k in ("STORAGE_DRIVER", "DATA_DIR", "PDO_DSN", "PDO_USER", "PDO_PASS", "PORT", "CERT_HMAC_SECRET", "INIT_ADMIN_PASSWORD", "INIT_TRAINER_PASSWORD", "INIT_STUDENT_PASSWORD", "COURSE_ROOT", "PGSCRIPTS_ROOT", "DOCKER_FORCE_SIMULATED", "WSL_DISTRO")),
         "APP_SECRET", "self_registration", "demo_quick_login", "docker_labs", "chaos_engineering", "gamification",

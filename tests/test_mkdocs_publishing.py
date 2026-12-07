@@ -137,6 +137,7 @@ def test_mkdocs_yml_configuration_and_security_exclusions() -> None:
     assert isinstance(theme, dict)
     assert theme.get("name") == "material"
     assert theme.get("language") == "en"
+    assert theme.get("font") is False
     assert "navigation.tabs" in theme.get("features", [])
     assert "navigation.indexes" in theme.get("features", [])
 
@@ -147,11 +148,17 @@ def test_mkdocs_yml_configuration_and_security_exclusions() -> None:
     extra_css = config.get("extra_css", [])
     assert any("katex" in item and item.endswith(".css") for item in extra_css)
     assert "stylesheets/extra.css" in extra_css
+    assert not any(
+        str(item).lower().startswith(("http://", "https://")) for item in extra_css
+    ), f"extra_css must not load external URLs: {extra_css}"
 
     extra_js = config.get("extra_javascript", [])
     assert "javascripts/katex.js" in extra_js
     assert any("katex.min.js" in item for item in extra_js)
     assert any("auto-render.min.js" in item for item in extra_js)
+    assert not any(
+        str(item).lower().startswith(("http://", "https://")) for item in extra_js
+    ), f"extra_javascript must not load external URLs: {extra_js}"
 
     extensions = config.get("markdown_extensions", [])
     ext_names: set[str] = set()
@@ -838,9 +845,11 @@ def test_build_versioned_docs_end_to_end_worktree_and_v200(tmp_path: Path) -> No
         out_dir / "main" / "index.html",
         out_dir / "main" / "stylesheets" / "extra.css",
         out_dir / "main" / "javascripts" / "katex.js",
+        out_dir / "main" / "vendor" / "katex" / "katex.min.js",
         out_dir / "main" / "assets" / "logo.svg",
         out_dir / "main" / "assets" / "header-banner.svg",
         out_dir / "v2.0.0" / "index.html",
+        out_dir / "v2.0.0" / "vendor" / "katex" / "katex.min.js",
     ]
     for path in expected_files:
         assert path.is_file(), f"Expected built artifact missing: {path}"

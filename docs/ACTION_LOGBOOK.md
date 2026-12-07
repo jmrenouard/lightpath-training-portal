@@ -231,11 +231,18 @@ See [docs/MOODLE_COMPARISON.md](MOODLE_COMPARISON.md) for the complete 12-domain
 
 | Action ID | Date / Time (UTC) | Issue / Branch | Status | Request, Ongoing Changes & Expected Results |
 | :--- | :--- | :--- | :---: | :--- |
-| _None._ | — | — | — | All tracked actions (`ACT-001`..`ACT-014`) have transitioned to `COMPLETED`. |
+| _None._ | — | — | — | All tracked actions (`ACT-001`..`ACT-015`) have transitioned to `COMPLETED`. |
 
 ---
 
 ## 2. Completed Actions (`COMPLETED`)
+
+### `ACT-015` — Fix README Facts, Self-Host KaTeX, Apply Obsidian Brand & Prepare `v2.1.0` (Issue `#69`)
+- **Timestamp (UTC)**: `2026-12-07T20:24:00Z` | **Status**: `COMPLETED`
+- **Issue / Branch**: [`#69`](https://github.com/jmrenouard/lightpath-training-portal/issues/69) | `fix/issue-69-docs-accuracy-zero-cdn-v2.1.0` -> `main`
+- **Request**: Apply docs audit steps 1–3 (README facts, zero-CDN docs site, Obsidian primary, `v2.1.0` release).
+- **Changes**: Fixed `README.md` Docker Compose quickstart (`docker compose up -d --build`) and `CHANGELOG`/`ACT-*`/`RCA-LMS-*` references; added `[2.1.0] - 2026-12-07` in `CHANGELOG.md` and bumped version metadata in `package.json`, `Dockerfile`, `config/app.php`, `DOCKERHUB.md`, and `tests/test_dockerhub_publishing.py`; vendored KaTeX `0.16.11` under `docs/vendor/katex/`, set `theme.font: false` and `primary: custom` in `mkdocs.yml`, added Obsidian `--md-primary-fg-color` and accessible link tokens in `docs/stylesheets/extra.css`, overlaid `docs/vendor/katex` in `scripts/build_versioned_docs.py`, added TDD assertions in `tests/test_mkdocs_publishing.py`, and recorded `APP-003` in `docs/RCA_REGISTER.md`.
+- **Result**: `run_tests.php` `745/745`, `test_coverage_audit.php` `211/211` (`100.0%`, `AUDIT PASSED`), `B1..B5` `344/344`, `test_functional_http.php` `405/405`, `pytest` `30/30`, `mkdocs build --strict` exit `0`, `build_versioned_docs.py` exit `0` (`v2.0.0/vendor/katex/katex.min.js` present).
 
 ### `ACT-014` — Retire `APP-002` DNS-Skip Fallback & Verify `APP-001` (Issue `#67`)
 - **Timestamp (UTC)**: `2026-12-07T19:35:13Z` | **Status**: `COMPLETED`

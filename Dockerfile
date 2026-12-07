@@ -2,7 +2,7 @@ FROM php:8.3-cli-alpine3.21
 
 LABEL org.opencontainers.image.title="LightPath Training Portal" \
       org.opencontainers.image.description="Zero-dependency PHP 8.3 LMS with per-learner PG18 Docker labs, Qualiopi & SCORM 1.2" \
-      org.opencontainers.image.version="2.0.0" \
+      org.opencontainers.image.version="2.1.0" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.url="https://hub.docker.com/r/jmrenouard/lightpath-training-portal" \
       org.opencontainers.image.source="https://github.com/jmrenouard/lightpath-training-portal" \
