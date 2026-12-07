@@ -9,7 +9,7 @@ return [
     'trainer_title' => 'Expert Bases de Données & DataOps, Co-développeur de MySQLTuner (20+ ans d\'expérience)',
     'contact_email' => 'contact@lightpath.fr',
     'website' => 'https://www.lightpath.fr',
-    'version' => '2.0.0',
+    'version' => '2.1.0',
     'qualiopi_ref' => 'LP-LMS-QUALIOPI-2026',
 
     // Session inactivity timeout (seconds) aligned with PHP session.gc_maxlifetime

@@ -25,6 +25,7 @@ hooks:
 theme:
   name: material
   language: en
+  font: false
   logo: assets/logo.svg
   favicon: assets/logo.svg
   features:
@@ -44,14 +45,14 @@ theme:
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: indigo
+      primary: custom
       accent: cyan
       toggle:
         icon: material/brightness-7
         name: Switch to dark mode
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: indigo
+      primary: custom
       accent: cyan
       toggle:
         icon: material/brightness-4
@@ -73,13 +74,13 @@ extra:
       name: LightPath SARL
 
 extra_css:
-  - https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css
+  - vendor/katex/katex.min.css
   - stylesheets/extra.css
 
 extra_javascript:
   - javascripts/katex.js
-  - https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js
-  - https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js
+  - vendor/katex/katex.min.js
+  - vendor/katex/contrib/auto-render.min.js
 
 markdown_extensions:
   - admonition
