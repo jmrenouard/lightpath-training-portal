@@ -231,11 +231,18 @@ See [docs/MOODLE_COMPARISON.md](MOODLE_COMPARISON.md) for the complete 12-domain
 
 | Action ID | Date / Time (UTC) | Issue / Branch | Status | Request, Ongoing Changes & Expected Results |
 | :--- | :--- | :--- | :---: | :--- |
-| _None._ | — | — | — | All tracked actions (`ACT-001`..`ACT-015`) have transitioned to `COMPLETED`. |
+| _None._ | — | — | — | All tracked actions (`ACT-001`..`ACT-016`) have transitioned to `COMPLETED`. |
 
 ---
 
 ## 2. Completed Actions (`COMPLETED`)
+
+### `ACT-016` — Upgrade `@playwright/mcp` to `^0.0.88` to Resolve `CVE-2025-9611` / Dependabot Alert `#1` (Issue `#71`)
+- **Timestamp (UTC)**: `2026-12-20T22:33:00Z` | **Status**: `COMPLETED`
+- **Issue / Branch**: [`#71`](https://github.com/jmrenouard/lightpath-training-portal/issues/71) | `fix/issue-71-playwright-mcp-cve` -> `main`
+- **Request**: Remediate Dependabot alert `#1` (`HIGH`, `CVE-2025-9611` / `GHSA-6fg3-hvw7-2fwq`) on `@playwright/mcp` in `package.json`.
+- **Changes**: Upgraded `devDependencies.@playwright/mcp` in `package.json` from `^0.0.28` to `^0.0.88` (`npm view @playwright/mcp version`, patched `>= 0.0.40`), added a Section 25 static semver floor check in `tests/run_tests.php`, and recorded `RCA-006` in `docs/RCA_REGISTER.md`.
+- **Result**: `php -l` (`0` errors), `node --check` (`exit 0`), `run_tests.php` `746/746`, `test_coverage_audit.php` `211/211` (`100.0%`, `AUDIT PASSED`), `B1..B5` `344/344` (`APPROVE`), `test_functional_http.php` `405/405`, `pytest` `30/30`, `mkdocs build --strict` exit `0`.
 
 ### `ACT-015` — Fix README Facts, Self-Host KaTeX, Apply Obsidian Brand & Prepare `v2.1.0` (Issue `#69`)
 - **Timestamp (UTC)**: `2026-12-07T20:24:00Z` | **Status**: `COMPLETED`

@@ -69,6 +69,22 @@
 
 ---
 
+### RCA-006 — Vulnerable `@playwright/mcp` `^0.0.28` Semver Constraint Flagged by Dependabot Alert `#1` (`CVE-2025-9611`, Issue `#71`)
+
+- **Date / Linked Action**: `2026-12-20` (`ACT-016` / Issue `#71`)
+- **Observed Symptom**:
+  - GitHub Dependabot alert `#1` (`HIGH`, `GHSA-6fg3-hvw7-2fwq` / `CVE-2025-9611`) reported `package.json` `devDependencies.@playwright/mcp` pinned to `^0.0.28`, which resolves to `< 0.0.40` and lacks `Origin` header validation against DNS rebinding attacks.
+- **Root Cause Analysis (5 Whys)**:
+  1. *Why did `@playwright/mcp` resolve below `0.0.40`?* Because npm caret constraints on `0.0.x` (`^0.0.28`) lock strictly to `>=0.0.28 <0.0.29`.
+  2. *Why did static CI checks miss the outdated constraint?* Because `tests/run_tests.php` Section 25 verified `package.json` presence and `composer.json` PHP constraint (`>=8.3`) without checking the `@playwright/mcp` minimum version floor.
+- **Applied Change / Fix**:
+  - [`package.json`](../package.json): Upgraded `devDependencies.@playwright/mcp` from `^0.0.28` to `^0.0.88` (npm `latest`, patched `>= 0.0.40`).
+  - [`tests/run_tests.php`](../tests/run_tests.php): Added a Section 25 regression assertion enforcing `@playwright/mcp >= 0.0.40` in `package.json`.
+- **Result & Non-Regression Test**:
+  - Verified with `php tests/run_tests.php` (`746/746`), `php tests/test_coverage_audit.php` (`211/211`), `tests/test_adversarial_b1..b5.php` (`344/344`), `php tests/test_functional_http.php` (`405/405`), `node --check`, `pytest` (`30/30`), and `mkdocs build --strict`.
+
+---
+
 ## 2. Technical Dead-Ends & Abandoned Leads (`IMP`)
 
 ### IMP-001 — Pushing `.github/workflows/*.yml` Over HTTPS `gho_` OAuth Credentials

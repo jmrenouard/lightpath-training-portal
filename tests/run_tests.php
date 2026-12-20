@@ -2907,6 +2907,17 @@ $t->assertTrue(
     "Section 25: composer.json declares MIT license and PHP >=8.3 requirement"
 );
 
+// 25.2b package.json @playwright/mcp safe version floor (>= 0.0.40, CVE-2025-9611)
+$s25Pkg = json_decode((string)@file_get_contents($s25RepoRoot . '/package.json'), true);
+$s25McpSpec = is_array($s25Pkg) ? (string)($s25Pkg['devDependencies']['@playwright/mcp'] ?? '') : '';
+$s25McpMinVer = preg_match('/^\s*(?:\^|~|>=|=)?\s*(\d+\.\d+\.\d+)\s*$/', $s25McpSpec, $s25McpMatch)
+    ? $s25McpMatch[1]
+    : '';
+$t->assertTrue(
+    $s25McpMinVer !== '' && version_compare($s25McpMinVer, '0.0.40', '>='),
+    "Section 25: package.json requires @playwright/mcp >= 0.0.40 (CVE-2025-9611)"
+);
+
 // 25.3 Secure login template & disabled demo quick-login defaults
 $s25LoginHtml = (string)@file_get_contents($s25RepoRoot . '/templates/pages/login.php');
 $t->assertTrue(
