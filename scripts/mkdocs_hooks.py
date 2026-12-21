@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import posixpath
@@ -12,6 +13,11 @@ if TYPE_CHECKING:
     from mkdocs.structure.files import Files
 
 DEFAULT_REPO_URL = "https://github.com/jmrenouard/lightpath-training-portal"
+DEFAULT_CF_BEACON_TOKEN = ""
+HOMEPAGE_SEO_TITLE = "LightPath Training Portal — PHP 8.3 LMS & Docker Labs"
+OG_IMAGE_REL = "assets/screenshots/02-learner-dashboard.png"
+_CF_TOKEN_RE = re.compile(r"^[0-9a-fA-F]{32}$")
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
 VIRTUAL_DOCS: dict[str, tuple[str, str]] = {
     "overview.md": ("README.md", ""),
     "CHANGELOG.md": ("CHANGELOG.md", ""),
@@ -626,7 +632,118 @@ def on_config(config: Any) -> Any:
     repo_root = docs_dir.parent
     if getattr(config, "nav", None):
         config.nav = prune_nav_for_existing_files(config.nav, docs_dir=docs_dir, repo_root=repo_root)
+
+    extra = getattr(config, "extra", None)
+    if isinstance(extra, dict):
+        extra["cf_beacon_token"] = _resolve_cf_beacon_token()
+
     return config
+
+
+def _resolve_cf_beacon_token() -> str:
+    """Return validated 32-hex Cloudflare Web Analytics token from env or default."""
+    raw = os.environ.get("CF_BEACON_TOKEN", DEFAULT_CF_BEACON_TOKEN).strip()
+    return raw if _CF_TOKEN_RE.fullmatch(raw) else ""
+
+
+def _strip_html(raw: Any) -> str:
+    """Strip HTML tags and normalize whitespace for metadata attributes."""
+    if not raw:
+        return ""
+    return " ".join(_HTML_TAG_RE.sub("", str(raw)).split())
+
+
+def on_page_context(
+    context: dict[str, Any],
+    page: Any,
+    config: Any,
+    nav: Any,
+) -> dict[str, Any]:
+    """Attach concise title, OpenGraph, Twitter, JSON-LD, and optional CF beacon metadata."""
+    del nav
+    site_name = _strip_html(getattr(config, "site_name", "") or "LightPath Training Portal Documentation")
+    site_desc = _strip_html(getattr(config, "site_description", "") or "")
+    site_url = str(getattr(config, "site_url", "") or "").strip()
+    repo_url = str(getattr(config, "repo_url", "") or DEFAULT_REPO_URL).strip()
+
+    is_homepage = bool(getattr(page, "is_homepage", False))
+    meta = getattr(page, "meta", None) or {}
+    meta_title = _strip_html(meta.get("title")) if isinstance(meta, dict) else ""
+    meta_desc = _strip_html(meta.get("description")) if isinstance(meta, dict) else ""
+    raw_page_title = meta_title or _strip_html(getattr(page, "title", "") or "")
+
+    if is_homepage:
+        html_title = HOMEPAGE_SEO_TITLE
+        og_title = HOMEPAGE_SEO_TITLE
+    elif not raw_page_title or raw_page_title == site_name:
+        html_title = site_name
+        og_title = site_name
+    else:
+        html_title = f"{raw_page_title} - {site_name}"
+        og_title = raw_page_title
+
+    description = meta_desc or site_desc
+    canonical_url = str(getattr(page, "canonical_url", "") or site_url).strip()
+    og_image = f"{site_url.rstrip('/')}/{OG_IMAGE_REL}" if site_url else ""
+    cf_token = _resolve_cf_beacon_token()
+
+    publisher = {
+        "@type": "Organization",
+        "name": "LightPath SARL",
+        "url": "https://www.lightpath.fr",
+    }
+    author = {
+        "@type": "Person",
+        "name": "Jean-Marie Renouard",
+        "url": "https://www.jmrenouard.fr",
+    }
+
+    if is_homepage:
+        ld_payload: dict[str, Any] = {
+            "@context": "https://schema.org",
+            "@type": "SoftwareApplication",
+            "name": "LightPath Training Portal",
+            "description": description,
+            "url": canonical_url or site_url,
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Linux, macOS, Windows",
+            "softwareRequirements": "PHP >= 8.3, Docker",
+            "codeRepository": repo_url,
+            "license": "https://opensource.org/licenses/MIT",
+            "author": author,
+            "publisher": publisher,
+        }
+    else:
+        ld_payload = {
+            "@context": "https://schema.org",
+            "@type": "TechArticle",
+            "headline": og_title,
+            "description": description,
+            "url": canonical_url,
+            "inLanguage": "en",
+            "author": author,
+            "publisher": publisher,
+            "isPartOf": {
+                "@type": "WebSite",
+                "name": site_name,
+                "url": site_url,
+            },
+        }
+    if og_image:
+        ld_payload["image"] = og_image
+
+    context["seo"] = {
+        "html_title": html_title,
+        "og_title": og_title,
+        "description": description,
+        "canonical_url": canonical_url,
+        "og_type": "website" if is_homepage else "article",
+        "og_locale": "en_US",
+        "og_image": og_image,
+        "cf_beacon_token": cf_token,
+        "json_ld": json.dumps(ld_payload, ensure_ascii=False).replace("</", "<\\/"),
+    }
+    return context
 
 
 def on_files(files: Files, config: Any) -> Files:

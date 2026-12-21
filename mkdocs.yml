@@ -24,6 +24,7 @@ hooks:
 
 theme:
   name: material
+  custom_dir: overrides
   language: en
   font: false
   logo: assets/logo.svg

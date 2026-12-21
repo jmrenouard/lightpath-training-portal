@@ -237,6 +237,13 @@ See [docs/MOODLE_COMPARISON.md](MOODLE_COMPARISON.md) for the complete 12-domain
 
 ## 2. Completed Actions (`COMPLETED`)
 
+### `ACT-017` — Technical SEO Remediation for `lsm.lightpath.fr` Documentation Portal (Issue `#73`)
+- **Timestamp (UTC)**: `2026-12-21T07:05:00Z` | **Status**: `COMPLETED`
+- **Issue / Branch**: [`#73`](https://github.com/jmrenouard/lightpath-training-portal/issues/73) | `feat/issue-73-seo-portal-remediation` -> `main`
+- **Request**: Implement technical SEO deliverables for `https://lsm.lightpath.fr/` (`robots.txt`, root `sitemap.xml`, `llms.txt`, `BingSiteAuth.xml`, `.htaccess` `X-Robots-Tag` on non-latest trees, concise `<title>`, OG/Twitter/JSON-LD, and parameterized `CF_BEACON_TOKEN`).
+- **Changes**: Added `overrides/main.html`, configured `custom_dir: overrides` in `mkdocs.yml`, added `on_page_context` SEO/JSON-LD/CF beacon parameterization in `scripts/mkdocs_hooks.py`, generated root `robots.txt`/`sitemap.xml`/`llms.txt`/`BingSiteAuth.xml` and Apache `X-Robots-Tag`/`Cache-Control` rules in `scripts/build_versioned_docs.py`, updated `.github/workflows/docs-publish.yml`, added unit/E2E SEO assertions in `tests/test_mkdocs_publishing.py`, and logged `RCA-007` in `docs/RCA_REGISTER.md`.
+- **Result**: `pytest tests/test_diataxis_documentation.py tests/test_mkdocs_publishing.py` (`28 passed`), `php tests/run_tests.php`, `mkdocs build --strict` exit `0`, live HTTPS/HTML verified on `https://lsm.lightpath.fr/`.
+
 ### `ACT-016` — Upgrade `@playwright/mcp` to `^0.0.88` to Resolve `CVE-2025-9611` / Dependabot Alert `#1` (Issue `#71`)
 - **Timestamp (UTC)**: `2026-12-20T22:33:00Z` | **Status**: `COMPLETED`
 - **Issue / Branch**: [`#71`](https://github.com/jmrenouard/lightpath-training-portal/issues/71) | `fix/issue-71-playwright-mcp-cve` -> `main`
