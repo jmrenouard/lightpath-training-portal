@@ -231,11 +231,18 @@ See [docs/MOODLE_COMPARISON.md](MOODLE_COMPARISON.md) for the complete 12-domain
 
 | Action ID | Date / Time (UTC) | Issue / Branch | Status | Request, Ongoing Changes & Expected Results |
 | :--- | :--- | :--- | :---: | :--- |
-| _None._ | — | — | — | All tracked actions (`ACT-001`..`ACT-016`) have transitioned to `COMPLETED`. |
+| _None._ | — | — | — | All tracked actions (`ACT-001`..`ACT-018`) have transitioned to `COMPLETED`. |
 
 ---
 
 ## 2. Completed Actions (`COMPLETED`)
+
+### `ACT-018` — Default Cloudflare Web Analytics Beacon Token for `lsm.lightpath.fr` (Issue `#75`)
+- **Timestamp (UTC)**: `2026-12-21T19:33:00Z` | **Status**: `COMPLETED`
+- **Issue / Branch**: [`#75`](https://github.com/jmrenouard/lightpath-training-portal/issues/75) | `chore/issue-75-cf-beacon-default` -> `main`
+- **Request**: Configure the Cloudflare Web Analytics public HTML beacon token `f8f140f8e8534ebb825cd8c0073fc424` as the built-in default in `scripts/mkdocs_hooks.py` (replacing `""`) while keeping `CF_BEACON_TOKEN` env override and invalid/empty disabling.
+- **Changes**: Set `DEFAULT_CF_BEACON_TOKEN = "f8f140f8e8534ebb825cd8c0073fc424"` in `scripts/mkdocs_hooks.py`; updated `tests/test_mkdocs_publishing.py` (`test_build_versioned_docs_end_to_end_worktree_and_v200` and `test_mkdocs_hooks_seo_and_cf_beacon_parameterization`) to assert the built-in default token on rendered `v2.0.0` (`latest`) and `main` HTML plus unset, valid override, `""`, and invalid `CF_BEACON_TOKEN` handling across `on_config` and `on_page_context`; logged `RCA-008` in `docs/RCA_REGISTER.md`.
+- **Result**: `pytest tests/test_diataxis_documentation.py tests/test_mkdocs_publishing.py` (`28 passed`), `pytest tests/test_dockerhub_publishing.py` (`3 passed`), `mkdocs build --strict` exit `0`, `php tests/run_tests.php` (`746/746`), and `php tests/test_coverage_audit.php` (`211/211`, `AUDIT PASSED`).
 
 ### `ACT-017` — Technical SEO Remediation for `lsm.lightpath.fr` Documentation Portal (Issue `#73`)
 - **Timestamp (UTC)**: `2026-12-21T07:05:00Z` | **Status**: `COMPLETED`
