@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from mkdocs.structure.files import Files
 
 DEFAULT_REPO_URL = "https://github.com/jmrenouard/lightpath-training-portal"
-DEFAULT_CF_BEACON_TOKEN = ""
+DEFAULT_CF_BEACON_TOKEN = "f8f140f8e8534ebb825cd8c0073fc424"
 HOMEPAGE_SEO_TITLE = "LightPath Training Portal — PHP 8.3 LMS & Docker Labs"
 OG_IMAGE_REL = "assets/screenshots/02-learner-dashboard.png"
 _CF_TOKEN_RE = re.compile(r"^[0-9a-fA-F]{32}$")

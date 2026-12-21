@@ -796,12 +796,17 @@ def test_build_versioned_docs_render_htaccess_and_redirect_html() -> None:
     assert "/v2.0.0/" in redirect_html
 
 
-def test_build_versioned_docs_end_to_end_worktree_and_v200(tmp_path: Path) -> None:
+def test_build_versioned_docs_end_to_end_worktree_and_v200(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """End-to-end build of WORKTREE + v2.0.0 asserting manifest, redirects, assets, and zero leaks."""
     if importlib.util.find_spec("mkdocs") is None:
         pytest.skip("mkdocs optional extra not installed in current test environment")
     if not (REPO_ROOT / ".git").exists() or shutil.which("git") is None:
         pytest.skip("Git repository metadata required for multi-version tag build test")
+
+    monkeypatch.delenv("CF_BEACON_TOKEN", raising=False)
 
     tag_probe = subprocess.run(
         ["git", "-C", str(REPO_ROOT), "tag", "--list"],
@@ -899,7 +904,12 @@ def test_build_versioned_docs_end_to_end_worktree_and_v200(tmp_path: Path) -> No
     assert 'property="og:title"' in v200_html
     assert 'name="twitter:card"' in v200_html
     assert '"@type": "SoftwareApplication"' in v200_html
-    assert "cloudflareinsights.com" not in v200_html
+    assert "https://static.cloudflareinsights.com/beacon.min.js" in v200_html
+    assert "f8f140f8e8534ebb825cd8c0073fc424" in v200_html
+
+    main_html = (out_dir / "main" / "index.html").read_text(encoding="utf-8")
+    assert "https://static.cloudflareinsights.com/beacon.min.js" in main_html
+    assert "f8f140f8e8534ebb825cd8c0073fc424" in main_html
 
     # Verify zero broken local asset or page references across built HTML outputs
     broken_assets: list[str] = []
@@ -968,19 +978,32 @@ def test_build_versioned_docs_end_to_end_worktree_and_v200(tmp_path: Path) -> No
     assert not leaked_sensitive, f"Sensitive or credential files leaked into built output: {leaked_sensitive}"
 
 
-def test_mkdocs_hooks_seo_and_cf_beacon_parameterization(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_mkdocs_hooks_seo_and_cf_beacon_parameterization(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
     """Verify on_page_context SEO metadata, SoftwareApplication/TechArticle JSON-LD, and CF_BEACON_TOKEN."""
     hooks = _load_script_module("mkdocs_hooks", HOOKS_SCRIPT_PATH)
+    docs_dir = tmp_path / "docs"
+    docs_dir.mkdir()
+    (docs_dir / "index.md").write_text("# Home\n", encoding="utf-8")
+
     monkeypatch.delenv("CF_BEACON_TOKEN", raising=False)
+    monkeypatch.delenv("LMS_DOCS_SITE_URL", raising=False)
     cfg = _AttrDict(
         {
+            "docs_dir": str(docs_dir),
             "site_name": "LightPath Training Portal Documentation",
             "site_description": "Zero-dependency PHP 8.3 LMS.",
             "site_url": "https://lsm.lightpath.fr/v2.1.0/",
             "repo_url": "https://github.com/jmrenouard/lightpath-training-portal",
+            "mdx_configs": {"toc": {}},
+            "nav": [{"Home": "index.md"}],
             "extra": {},
         }
     )
+    hooks.on_config(cfg)
+    assert cfg["extra"]["cf_beacon_token"] == "f8f140f8e8534ebb825cd8c0073fc424"
 
     class _Page:
         def __init__(self, is_home: bool, title: str, url: str) -> None:
@@ -993,17 +1016,29 @@ def test_mkdocs_hooks_seo_and_cf_beacon_parameterization(monkeypatch: pytest.Mon
         {}, _Page(True, "LightPath Training Portal", "https://lsm.lightpath.fr/v2.1.0/"), cfg, None
     )
     assert len(home_ctx["seo"]["html_title"]) <= 60
-    assert home_ctx["seo"]["cf_beacon_token"] == ""
+    assert home_ctx["seo"]["cf_beacon_token"] == "f8f140f8e8534ebb825cd8c0073fc424"
     assert '"@type": "SoftwareApplication"' in home_ctx["seo"]["json_ld"]
 
     monkeypatch.setenv("CF_BEACON_TOKEN", "0123456789abcdef0123456789abcdef")
+    hooks.on_config(cfg)
+    assert cfg["extra"]["cf_beacon_token"] == "0123456789abcdef0123456789abcdef"
     sub_ctx = hooks.on_page_context(
         {}, _Page(False, "Quickstart", "https://lsm.lightpath.fr/v2.1.0/01-tutorials/"), cfg, None
     )
     assert sub_ctx["seo"]["cf_beacon_token"] == "0123456789abcdef0123456789abcdef"
     assert '"@type": "TechArticle"' in sub_ctx["seo"]["json_ld"]
 
+    monkeypatch.setenv("CF_BEACON_TOKEN", "")
+    hooks.on_config(cfg)
+    assert cfg["extra"]["cf_beacon_token"] == ""
+    empty_ctx = hooks.on_page_context(
+        {}, _Page(True, "Home", "https://lsm.lightpath.fr/v2.1.0/"), cfg, None
+    )
+    assert empty_ctx["seo"]["cf_beacon_token"] == ""
+
     monkeypatch.setenv("CF_BEACON_TOKEN", "invalid-token")
+    hooks.on_config(cfg)
+    assert cfg["extra"]["cf_beacon_token"] == ""
     bad_ctx = hooks.on_page_context(
         {}, _Page(True, "Home", "https://lsm.lightpath.fr/v2.1.0/"), cfg, None
     )

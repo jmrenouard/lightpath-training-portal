@@ -99,6 +99,22 @@
 
 ---
 
+### RCA-008 — Missing Cloudflare Web Analytics Beacon on Live `lsm.lightpath.fr` After PR `#74` (`Issue #75`)
+
+- **Date / Linked Action**: `2026-12-21` (`ACT-018` / Issue `#75`)
+- **Observed Symptom**:
+  - Live `https://lsm.lightpath.fr/` (`v2.0.0` / `latest`) rendered SEO metadata from `overrides/main.html` after PR `#74` without emitting `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" ...>`.
+- **Root Cause Analysis (5 Whys)**:
+  1. *Why was the Cloudflare beacon script omitted from rendered HTML?* Because `scripts/mkdocs_hooks.py` defined `DEFAULT_CF_BEACON_TOKEN = ""` and `.github/workflows/docs-publish.yml` ran `build_versioned_docs.py` without `CF_BEACON_TOKEN` set in the workflow environment.
+  2. *Why did initial tests miss the missing default?* Because `test_mkdocs_hooks_seo_and_cf_beacon_parameterization` and `test_build_versioned_docs_end_to_end_worktree_and_v200` asserted `""` and absent `cloudflareinsights.com` when `CF_BEACON_TOKEN` was unset.
+- **Applied Change / Fix**:
+  - [`scripts/mkdocs_hooks.py`](../scripts/mkdocs_hooks.py): Set `DEFAULT_CF_BEACON_TOKEN = "f8f140f8e8534ebb825cd8c0073fc424"` while preserving `_resolve_cf_beacon_token()` validation (`CF_BEACON_TOKEN` env override, `CF_BEACON_TOKEN=""` disabling, and invalid token rejection).
+  - [`tests/test_mkdocs_publishing.py`](../tests/test_mkdocs_publishing.py): Updated `test_build_versioned_docs_end_to_end_worktree_and_v200` and `test_mkdocs_hooks_seo_and_cf_beacon_parameterization` to verify the default token on `v2.0.0`/`main` HTML and all four `CF_BEACON_TOKEN` branches (`unset`, valid override, `""`, invalid).
+- **Result & Non-Regression Test**:
+  - Verified with `pytest tests/test_diataxis_documentation.py tests/test_mkdocs_publishing.py`, `mkdocs build --strict`, `php tests/run_tests.php`, and `php tests/test_coverage_audit.php`.
+
+---
+
 ## 2. Technical Dead-Ends & Abandoned Leads (`IMP`)
 
 ### IMP-001 — Pushing `.github/workflows/*.yml` Over HTTPS `gho_` OAuth Credentials
