@@ -21,8 +21,11 @@ _PRIVATE_OUTPUT_RE = re.compile(
     r"(?i)(?:(?:^|/)(?:\.env[^/]*|initial_admin_credentials\.txt)$|\.(?:kdbx|keyx|pid|log|sqlite|db)$)"
 )
 
+BING_SITE_AUTH_TOKEN = "26999CE6D22B64092F4F3CB9159AC386"
+
 ALWAYS_OVERLAY_FILES: tuple[str, ...] = (
     "mkdocs.yml",
+    "overrides/main.html",
     "scripts/mkdocs_hooks.py",
     "docs/stylesheets/extra.css",
     "docs/javascripts/katex.js",
@@ -133,10 +136,75 @@ def render_redirect_html(
     )
 
 
+def render_robots_txt(base_url: str) -> str:
+    """Render root `robots.txt` disallowing dev branches and pointing to root `sitemap.xml`."""
+    clean_base = base_url.rstrip("/")
+    return (
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /main/\n"
+        "Disallow: /dev/\n"
+        "Disallow: /master/\n"
+        "\n"
+        f"Sitemap: {clean_base}/sitemap.xml\n"
+    )
+
+
+def render_root_sitemap_xml(base_url: str, latest_version: str) -> str:
+    """Render root `<sitemapindex>` referencing the canonical latest-version `sitemap.xml`."""
+    clean_base = base_url.rstrip("/")
+    clean_latest = latest_version.strip("/")
+    loc = html.escape(f"{clean_base}/{clean_latest}/sitemap.xml", quote=False)
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        "  <sitemap>\n"
+        f"    <loc>{loc}</loc>\n"
+        "  </sitemap>\n"
+        "</sitemapindex>\n"
+    )
+
+
+def render_bing_site_auth(token: str = BING_SITE_AUTH_TOKEN) -> str:
+    """Render `BingSiteAuth.xml` ownership verification file."""
+    clean_token = html.escape(token.strip(), quote=False)
+    return (
+        '<?xml version="1.0"?>\n'
+        "<users>\n"
+        f"\t<user>{clean_token}</user>\n"
+        "</users>\n"
+    )
+
+
+def render_llms_txt(base_url: str, latest_version: str) -> str:
+    """Render curated `/llms.txt` documentation guide for AI crawlers and LLMs."""
+    clean_base = base_url.rstrip("/")
+    clean_latest = latest_version.strip("/")
+    root = f"{clean_base}/{clean_latest}"
+    return f"""# LightPath Training Portal Documentation
+
+> Zero-dependency PHP 8.3 Learning Management System with isolated Docker PostgreSQL 18 sandboxes, Qualiopi/OPCO compliance exports, and strict zero-CDN CSP.
+
+- Canonical Portal: {root}/
+- Sitemap: {clean_base}/sitemap.xml
+- Source Repository: https://github.com/jmrenouard/lightpath-training-portal
+- Organization: LightPath SARL (https://www.lightpath.fr)
+
+## Core Documentation Sections
+- [Portal Home]({root}/): Overview, feature matrix, and architecture summary
+- [Tutorials]({root}/01-tutorials/): Local quickstart sandbox, Docker PG18 labs, and custom course-pack authoring
+- [How-To Guides]({root}/02-how-to-guides/): Deployment, cohort operations, Qualiopi exports, and security hardening
+- [Reference]({root}/03-reference/): Environment flags, HTTP routes, CLI utilities, and error matrix
+- [Explanation]({root}/04-explanation/): Zero-dependency LMS architecture, ADRs, and SQL sandbox integrity
+- [Changelog]({root}/CHANGELOG/): Release history and governance records
+"""
+
+
 def render_htaccess(latest_version: str, main_version: str = "main") -> str:
-    """Render Apache `.htaccess` for IONOS with HTTPS enforcement, security headers, and version redirects."""
+    """Render Apache `.htaccess` for IONOS with HTTPS enforcement, security headers, noindex on legacy trees, and version redirects."""
     clean_latest = latest_version.strip("/")
     clean_main = main_version.strip("/")
+    escaped_latest = re.escape(clean_latest)
     return f"""# LightPath Training Portal Versioned Documentation Apache Configuration (IONOS)
 Options -Indexes -MultiViews
 DirectoryIndex index.html
@@ -152,6 +220,12 @@ ErrorDocument 404 /{clean_latest}/404.html
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
   Header always set X-Frame-Options "SAMEORIGIN"
+  <If "%{{REQUEST_URI}} == '/'">
+    Header always set Cache-Control "no-cache, no-store, must-revalidate"
+  </If>
+  <If "%{{REQUEST_URI}} =~ m#^/(?:main|dev|master|v?\\d+\\.\\d+\\.\\d+)(?:/|$)# && %{{REQUEST_URI}} !~ m#^/{escaped_latest}(?:/|$)#">
+    Header always set X-Robots-Tag "noindex, follow"
+  </If>
   <FilesMatch "versions\\.json$">
     Header set Cache-Control "public, max-age=300, must-revalidate"
   </FilesMatch>
@@ -421,6 +495,22 @@ def build_versioned_site(
     latest_version = release_tags[0] if release_tags else "main"
     (resolved_out / ".htaccess").write_text(
         render_htaccess(latest_version=latest_version, main_version="main"),
+        encoding="utf-8",
+    )
+    (resolved_out / "robots.txt").write_text(
+        render_robots_txt(base_url=base_url),
+        encoding="utf-8",
+    )
+    (resolved_out / "sitemap.xml").write_text(
+        render_root_sitemap_xml(base_url=base_url, latest_version=latest_version),
+        encoding="utf-8",
+    )
+    (resolved_out / "llms.txt").write_text(
+        render_llms_txt(base_url=base_url, latest_version=latest_version),
+        encoding="utf-8",
+    )
+    (resolved_out / "BingSiteAuth.xml").write_text(
+        render_bing_site_auth(),
         encoding="utf-8",
     )
     (resolved_out / "index.html").write_text(

@@ -85,6 +85,20 @@
 
 ---
 
+### RCA-007 — Missing Root Crawl Files, Overlong Homepage `<title>`, and Indexable Legacy Trees on `lsm.lightpath.fr` (`Issue #73`)
+
+- **Date / Linked Action**: `2026-12-21` (`ACT-017` / Issue `#73`)
+- **Observed Symptom**:
+  - `https://lsm.lightpath.fr/` returned `404` on `/robots.txt`, `/sitemap.xml`, and `/llms.txt`, emitted a `67`-char homepage `<title>` (`LightPath Training Portal - LightPath Training Portal Documentation`), lacked OpenGraph/Twitter/JSON-LD metadata, and left `/v2.0.0/` and `/main/` indexable without `X-Robots-Tag`.
+- **Root Cause Analysis**:
+  - `scripts/build_versioned_docs.py` generated only per-version sitemaps and `.htaccess` redirects without root crawl manifests or `X-Robots-Tag` rules, and `mkdocs.yml` lacked an `overrides/main.html` template override for homepage title length, social metadata, JSON-LD, and parameterized `CF_BEACON_TOKEN`.
+- **Applied Change / Fix**:
+  - Added root `robots.txt`, `sitemap.xml` (`<sitemapindex>`), `llms.txt`, `BingSiteAuth.xml`, root `Cache-Control`, and `X-Robots-Tag: noindex, follow` on `/main/`, `/dev/`, `/master/`, and superseded release dirs in `scripts/build_versioned_docs.py`; added `overrides/main.html` and `on_page_context()` in `scripts/mkdocs_hooks.py`.
+- **Result & Non-Regression Test**:
+  - Verified in `tests/test_mkdocs_publishing.py` (`test_build_versioned_docs_end_to_end_worktree_and_v200`, `test_mkdocs_hooks_seo_and_cf_beacon_parameterization`), `mkdocs build --strict`, and live HTTP/HTML checks.
+
+---
+
 ## 2. Technical Dead-Ends & Abandoned Leads (`IMP`)
 
 ### IMP-001 — Pushing `.github/workflows/*.yml` Over HTTPS `gho_` OAuth Credentials

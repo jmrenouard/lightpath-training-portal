@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block htmltitle %}
+  {% if seo and seo.html_title %}
+    <title>{{ seo.html_title }}</title>
+  {% elif page.is_homepage %}
+    <title>{{ config.site_name }}</title>
+  {% elif page.meta and page.meta.title %}
+    <title>{{ page.meta.title }} - {{ config.site_name }}</title>
+  {% elif page.title %}
+    <title>{{ page.title | striptags }} - {{ config.site_name }}</title>
+  {% else %}
+    <title>{{ config.site_name }}</title>
+  {% endif %}
+{% endblock %}
+
+{% block extrahead %}
+  {% if seo %}
+    <meta property="og:type" content="{{ seo.og_type }}">
+    <meta property="og:site_name" content="{{ config.site_name }}">
+    <meta property="og:title" content="{{ seo.og_title }}">
+    {% if seo.description %}
+      <meta property="og:description" content="{{ seo.description }}">
+    {% endif %}
+    {% if seo.canonical_url %}
+      <meta property="og:url" content="{{ seo.canonical_url }}">
+    {% endif %}
+    <meta property="og:locale" content="{{ seo.og_locale }}">
+    {% if seo.og_image %}
+      <meta property="og:image" content="{{ seo.og_image }}">
+    {% endif %}
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ seo.og_title }}">
+    {% if seo.description %}
+      <meta name="twitter:description" content="{{ seo.description }}">
+    {% endif %}
+    {% if seo.og_image %}
+      <meta name="twitter:image" content="{{ seo.og_image }}">
+    {% endif %}
+    {% if seo.json_ld %}
+      <script type="application/ld+json">{{ seo.json_ld | safe }}</script>
+    {% endif %}
+    {% if seo.cf_beacon_token %}
+      <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "{{ seo.cf_beacon_token }}"}'></script>
+    {% endif %}
+  {% endif %}
+{% endblock %}

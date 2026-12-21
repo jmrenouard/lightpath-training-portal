@@ -840,6 +840,10 @@ def test_build_versioned_docs_end_to_end_worktree_and_v200(tmp_path: Path) -> No
         out_dir / "versions.json",
         out_dir / "index.html",
         out_dir / ".htaccess",
+        out_dir / "robots.txt",
+        out_dir / "sitemap.xml",
+        out_dir / "llms.txt",
+        out_dir / "BingSiteAuth.xml",
         out_dir / "latest" / "index.html",
         out_dir / "dev" / "index.html",
         out_dir / "main" / "index.html",
@@ -868,6 +872,34 @@ def test_build_versioned_docs_end_to_end_worktree_and_v200(tmp_path: Path) -> No
     htaccess_text = (out_dir / ".htaccess").read_text(encoding="utf-8")
     assert "/v2.0.0/$1" in htaccess_text
     assert "/main/$1" in htaccess_text
+    assert 'X-Robots-Tag "noindex, follow"' in htaccess_text
+    assert "Cache-Control \"no-cache, no-store, must-revalidate\"" in htaccess_text
+
+    robots_text = (out_dir / "robots.txt").read_text(encoding="utf-8")
+    assert "Disallow: /main/" in robots_text
+    assert "Disallow: /dev/" in robots_text
+    assert "Disallow: /master/" in robots_text
+    assert "Sitemap: https://lsm.lightpath.fr/sitemap.xml" in robots_text
+
+    sitemap_text = (out_dir / "sitemap.xml").read_text(encoding="utf-8")
+    assert "<sitemapindex" in sitemap_text
+    assert "<loc>https://lsm.lightpath.fr/v2.0.0/sitemap.xml</loc>" in sitemap_text
+
+    llms_text = (out_dir / "llms.txt").read_text(encoding="utf-8")
+    assert "https://lsm.lightpath.fr/v2.0.0/" in llms_text
+    assert "https://lsm.lightpath.fr/sitemap.xml" in llms_text
+
+    bing_text = (out_dir / "BingSiteAuth.xml").read_text(encoding="utf-8")
+    assert "26999CE6D22B64092F4F3CB9159AC386" in bing_text
+
+    v200_html = (out_dir / "v2.0.0" / "index.html").read_text(encoding="utf-8")
+    title_match = re.search(r"<title>(.*?)</title>", v200_html, re.DOTALL)
+    assert title_match is not None
+    assert len(title_match.group(1).strip()) <= 60
+    assert 'property="og:title"' in v200_html
+    assert 'name="twitter:card"' in v200_html
+    assert '"@type": "SoftwareApplication"' in v200_html
+    assert "cloudflareinsights.com" not in v200_html
 
     # Verify zero broken local asset or page references across built HTML outputs
     broken_assets: list[str] = []
@@ -936,6 +968,48 @@ def test_build_versioned_docs_end_to_end_worktree_and_v200(tmp_path: Path) -> No
     assert not leaked_sensitive, f"Sensitive or credential files leaked into built output: {leaked_sensitive}"
 
 
+def test_mkdocs_hooks_seo_and_cf_beacon_parameterization(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify on_page_context SEO metadata, SoftwareApplication/TechArticle JSON-LD, and CF_BEACON_TOKEN."""
+    hooks = _load_script_module("mkdocs_hooks", HOOKS_SCRIPT_PATH)
+    monkeypatch.delenv("CF_BEACON_TOKEN", raising=False)
+    cfg = _AttrDict(
+        {
+            "site_name": "LightPath Training Portal Documentation",
+            "site_description": "Zero-dependency PHP 8.3 LMS.",
+            "site_url": "https://lsm.lightpath.fr/v2.1.0/",
+            "repo_url": "https://github.com/jmrenouard/lightpath-training-portal",
+            "extra": {},
+        }
+    )
+
+    class _Page:
+        def __init__(self, is_home: bool, title: str, url: str) -> None:
+            self.is_homepage = is_home
+            self.title = title
+            self.canonical_url = url
+            self.meta = {}
+
+    home_ctx = hooks.on_page_context(
+        {}, _Page(True, "LightPath Training Portal", "https://lsm.lightpath.fr/v2.1.0/"), cfg, None
+    )
+    assert len(home_ctx["seo"]["html_title"]) <= 60
+    assert home_ctx["seo"]["cf_beacon_token"] == ""
+    assert '"@type": "SoftwareApplication"' in home_ctx["seo"]["json_ld"]
+
+    monkeypatch.setenv("CF_BEACON_TOKEN", "0123456789abcdef0123456789abcdef")
+    sub_ctx = hooks.on_page_context(
+        {}, _Page(False, "Quickstart", "https://lsm.lightpath.fr/v2.1.0/01-tutorials/"), cfg, None
+    )
+    assert sub_ctx["seo"]["cf_beacon_token"] == "0123456789abcdef0123456789abcdef"
+    assert '"@type": "TechArticle"' in sub_ctx["seo"]["json_ld"]
+
+    monkeypatch.setenv("CF_BEACON_TOKEN", "invalid-token")
+    bad_ctx = hooks.on_page_context(
+        {}, _Page(True, "Home", "https://lsm.lightpath.fr/v2.1.0/"), cfg, None
+    )
+    assert bad_ctx["seo"]["cf_beacon_token"] == ""
+
+
 # ==============================================================================
 # 4. .github/workflows/docs-publish.yml Security & Deployment Tests
 # ==============================================================================
@@ -958,6 +1032,7 @@ def test_docs_publish_workflow_security_and_ionos_contract() -> None:
     for required_path in (
         "docs/**",
         "mkdocs.yml",
+        "overrides/**",
         "README.md",
         "CHANGELOG.md",
         "requirements-docs.txt",
